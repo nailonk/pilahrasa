@@ -2,10 +2,20 @@
 export default {
   content: [
     "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
+    "./src/**/*.{js,jsx}",
   ],
   theme: {
-    extend: {},
+    extend: {
+      colors: {
+        pilahrasa: {
+          pink: "#efa0c5",
+          soft: "#fff3f8",
+          purple: "#c9b2e9",
+          ink: "#382b43",
+          muted: "#887b91",
+        },
+      },
+    },
   },
   plugins: [],
-}
+};
