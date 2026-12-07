@@ -7,7 +7,7 @@ import ProductivityChart from '../components/dashboard/productivityChart'
 import UpcomingTasks from '../components/dashboard/upcomingTasks'
 import { initialTasks } from '../data/dummyData'
 
-export default function Dashboard() {
+export default function Dashboard({ onNavigateToTodo, onOpenAddForm }) {
   const [tasks, setTasks] = useState(initialTasks)
   const completed = useMemo(() => tasks.filter(task => task.completed).length, [tasks])
   const pending = tasks.length - completed
@@ -33,7 +33,12 @@ export default function Dashboard() {
       </div>
 
       <div className="dashboard-grid">
-        <TaskList tasks={tasks} setTasks={setTasks} />
+        <TaskList 
+          tasks={tasks} 
+          setTasks={setTasks} 
+          onOpenAddTodo={onOpenAddForm} 
+          onViewAll={onNavigateToTodo} 
+        />
         <PomodoroTimer />
         <ProductivityChart />
         <UpcomingTasks tasks={tasks} />
