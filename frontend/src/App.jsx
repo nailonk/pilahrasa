@@ -4,6 +4,7 @@ import Navbar from './assets/components/dashboard/navbar'
 import Dashboard from './assets/pages/dashboard'
 import TodoListPage from './assets/pages/todoList'
 import TodoFormPage from './assets/components/todo/todoFormPage'
+import PomodoroPage from './assets/pages/pomodoro'
 
 export default function App() {
   const [activePage, setActivePage] = useState('Dashboard')
@@ -40,6 +41,8 @@ export default function App() {
               }}
             />
           </main>
+        ) : activePage === 'Pomodoro' ? (
+          <PomodoroPage tasks={tasks} />
         ) : (
           <main className="page-content">
             <div className="panel p-8">
