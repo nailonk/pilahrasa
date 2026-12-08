@@ -6,6 +6,7 @@ import authRoutes from './src/routes/AuthRoutes.js';
 import sessionRoutes from './src/routes/SessionRoutes.js';
 import taskRoutes from './src/routes/TaskRoutes.js';
 import stressRoutes from './src/routes/StressRoutes.js';
+import calendarRoutes from './src/routes/CalendarRoutes.js';
 
 const app = express();
 
@@ -15,6 +16,7 @@ app.use('/auth', authRoutes);
 app.use('/session', sessionRoutes);
 app.use('/task', taskRoutes);
 app.use('/stress', stressRoutes);
+app.use('/calendar', calendarRoutes);
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', app: 'PilahRasa Backend' });
