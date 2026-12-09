@@ -1,18 +1,19 @@
-
 import { useEffect, useState } from 'react';
 import { supabase } from './lib/supabase';
-
-import Login from './assets/pages/login';
+import LoginPage from './assets/components/auth/loginPage';
+import RegisterPage from './assets/components/auth/registerPage';
 import Sidebar from './assets/components/dashboard/sidebar';
 import Navbar from './assets/components/dashboard/navbar';
 import Dashboard from './assets/pages/dashboard';
 import TodoListPage from './assets/pages/todoList';
 import TodoFormPage from './assets/components/todo/todoFormPage';
 import PomodoroPage from './assets/pages/pomodoro';
+import ProductivityPage from './assets/pages/productivity';
 
 const API_URL = 'http://localhost:3000';
 
 export default function App() {
+  const [authView, setAuthView] = useState('login');
   const [activePage, setActivePage] = useState('Dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [tasks, setTasks] = useState([]);
@@ -22,7 +23,7 @@ export default function App() {
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarMessage, setCalendarMessage] = useState('');
 
-  // Sinkronisasi user ke backend
+  // Sinkronisasi user ke backend (/auth)
   const syncUserToBackend = async (currentSession) => {
     const response = await fetch(`${API_URL}/auth`, {
       method: 'POST',
@@ -32,10 +33,10 @@ export default function App() {
       },
     });
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      throw new Error(result.message || 'Sinkronisasi user gagal');
+      throw new Error(result.message || `Sinkronisasi user gagal (${response.status})`);
     }
 
     return result;
@@ -49,31 +50,30 @@ export default function App() {
       },
     });
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      throw new Error(result.message || 'Gagal memeriksa Calendar');
+      throw new Error(result.message || `Gagal memeriksa Calendar (${response.status})`);
     }
 
-    return result.connected;
+    return Boolean(result.connected);
   };
 
   // Memulai proses izin Google Calendar
   const handleConnectCalendar = async () => {
+    if (!session?.access_token) return;
+
     try {
       setCalendarLoading(true);
       setCalendarMessage('');
 
-      const response = await fetch(
-        `${API_URL}/calendar/google/connect`,
-        {
-          headers: {
-            Authorization: `Bearer ${session.access_token}`,
-          },
-        }
-      );
+      const response = await fetch(`${API_URL}/calendar/google/connect`, {
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
 
       if (!response.ok || !result.url) {
         throw new Error(
@@ -111,10 +111,16 @@ export default function App() {
 
     if (error) {
       alert(`Logout gagal: ${error.message}`);
+    } else {
+      setSession(null);
+      setAuthView('login');
+      setActivePage('Dashboard');
+      setCalendarConnected(false);
+      setCalendarMessage('');
     }
   };
 
-  // Mengambil session Supabase
+  // Mengambil dan memantau session Supabase
   useEffect(() => {
     let mounted = true;
 
@@ -126,7 +132,7 @@ export default function App() {
       }
 
       if (mounted) {
-        setSession(data.session);
+        setSession(data?.session ?? null);
         setLoading(false);
       }
     };
@@ -136,8 +142,10 @@ export default function App() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
-      setLoading(false);
+      if (mounted) {
+        setSession(newSession);
+        setLoading(false);
+      }
     });
 
     return () => {
@@ -146,7 +154,7 @@ export default function App() {
     };
   }, []);
 
-  // Sinkronisasi user dan pemeriksaan Calendar
+  // Sinkronisasi user ke backend dan pemeriksaan Calendar setelah login
   useEffect(() => {
     if (!session) {
       setCalendarConnected(false);
@@ -162,7 +170,6 @@ export default function App() {
 
         await syncUserToBackend(session);
 
-        // Membaca hasil callback Google
         const params = new URLSearchParams(window.location.search);
         const calendarResult = params.get('calendar');
 
@@ -175,21 +182,14 @@ export default function App() {
             setCalendarMessage('Koneksi Google Calendar gagal.');
           }
 
-          // Membersihkan parameter callback dari URL
-          window.history.replaceState(
-            {},
-            '',
-            window.location.pathname
-          );
+          window.history.replaceState({}, '', window.location.pathname);
         }
 
-        // Memeriksa status sebenarnya dari database
         const connected = await checkCalendarStatus(session);
 
         if (cancelled) return;
 
         setCalendarConnected(connected);
-
       } catch (error) {
         console.error('Inisialisasi aplikasi gagal:', error.message);
 
@@ -210,20 +210,33 @@ export default function App() {
     };
   }, [session]);
 
-  if (loading || calendarLoading) {
+  if (loading || (session && calendarLoading)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#fff9fc]">
         <p className="text-gray-500">
-          {loading
-            ? 'Memuat Pilah Rasa...'
-            : 'Memuat Dashboard...'}
+          {loading ? 'Memuat Pilah Rasa...' : 'Memuat Dashboard...'}
         </p>
       </div>
     );
   }
 
   if (!session) {
-    return <Login onLogin={handleGoogleLogin} />;
+    if (authView === 'register') {
+      return (
+        <RegisterPage
+          onLogin={handleGoogleLogin}
+          onNavigateLogin={() => setAuthView('login')}
+        />
+      );
+    }
+
+    return (
+      <LoginPage
+        onLogin={handleGoogleLogin}
+        onNavigateRegister={() => setAuthView('register')}
+        onLoginSuccess={() => setAuthView('login')}
+      />
+    );
   }
 
   return (
@@ -235,45 +248,46 @@ export default function App() {
         onClose={() => setSidebarOpen(false)}
       />
 
-      <div className="min-h-screen md:ml-[156px]">
-        <Navbar onMenuClick={() => setSidebarOpen(true)} />
-
-        <div className="flex justify-end gap-4 px-6 pt-3">
-          <button
-            onClick={handleLogout}
-            className="text-sm font-semibold text-pink-500 hover:text-pink-700"
-          >
-            Keluar
-          </button>
-        </div>
+      <div className="min-h-screen min-w-0 overflow-x-hidden md:ml-[156px]">
+        <Navbar
+          onMenuClick={() => setSidebarOpen(true)}
+          onLogout={handleLogout}
+        />
 
         {/* Status Google Calendar */}
-        <div className="px-6 pt-3">
-          {calendarConnected ? (
-            <p className="text-sm text-green-600">
-              Google Calendar sudah terhubung
-            </p>
-          ) : (
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="text-sm text-gray-500">
-                Google Calendar belum terhubung.
-              </p>
+        <div className="w-full min-w-0 px-4 sm:px-6 md:px-10 pt-4">
+          <main className="page-content !pb-0">
+            <div className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {calendarConnected ? (
+                  <p className="text-sm font-medium text-green-600">
+                    Google Calendar sudah terhubung
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-sm text-gray-600">
+                      Google Calendar belum terhubung.
+                    </p>
 
-              <button
-                onClick={handleConnectCalendar}
-                className="text-sm font-semibold text-blue-500 hover:text-blue-700"
-                disabled={calendarLoading}
-              >
-                Hubungkan Google Calendar
-              </button>
+                    <button
+                      type="button"
+                      onClick={handleConnectCalendar}
+                      className="text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline disabled:opacity-50"
+                      disabled={calendarLoading}
+                    >
+                      Hubungkan Google Calendar
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {calendarMessage && (
+                <p className="text-xs sm:text-sm text-gray-500">
+                  {calendarMessage}
+                </p>
+              )}
             </div>
-          )}
-
-          {calendarMessage && (
-            <p className="mt-2 text-sm text-gray-500">
-              {calendarMessage}
-            </p>
-          )}
+          </main>
         </div>
 
         {activePage === 'Dashboard' ? (
@@ -291,12 +305,15 @@ export default function App() {
               onCancel={() => setActivePage('To-Do List')}
               onSave={(newTask) => {
                 console.log('Tugas disimpan:', newTask);
+                setTasks((prev) => [...prev, newTask]);
                 setActivePage('To-Do List');
               }}
             />
           </main>
         ) : activePage === 'Pomodoro' ? (
           <PomodoroPage tasks={tasks} />
+        ) : activePage === 'Produktivitas' ? (
+          <ProductivityPage />
         ) : (
           <main className="page-content">
             <div className="panel p-8">
@@ -304,9 +321,7 @@ export default function App() {
                 Pilahrasa
               </p>
 
-              <h1 className="mt-2 text-2xl font-bold">
-                {activePage}
-              </h1>
+              <h1 className="mt-2 text-2xl font-bold">{activePage}</h1>
 
               <p className="mt-2 text-sm text-[#887b91]">
                 Halaman {activePage} masih berupa tampilan frontend.

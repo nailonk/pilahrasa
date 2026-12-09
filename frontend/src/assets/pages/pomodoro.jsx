@@ -11,10 +11,8 @@ export default function PomodoroPage({ tasks }) {
       </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.35fr_1fr]">
-        {/* Kolom Kiri: Timer & Pengaturan Durasi */}
         <PomodoroTimerCard />
 
-        {/* Kolom Kanan: Pilihan Tugas & Riwayat */}
         <div className="space-y-5">
           <TaskSelectorCard tasks={tasks} />
           <FocusHistoryCard />
