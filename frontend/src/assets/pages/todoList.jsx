@@ -1,75 +1,96 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 import TodoFilterBar from '../components/todo/todoFilterBar'
 import TodoItemCard from '../components/todo/todoItemCard'
 import TodoFormPage from '../components/todo/todoFormPage'
 
-const initialTodoList = [
-  {
-    id: 1,
-    title: 'Mengirim Email Konfirmasi Jadwal',
-    description: 'Konfirmasi jadwal sesi evaluasi mingguan bersama tim.',
-    duration: '15 menit',
-    deadline: '2026-12-03, 15:00',
-    priority: 'Sedang',
-    completed: true,
-  },
-  {
-    id: 2,
-    title: 'Menyusun Laporan Mingguan',
-    description: 'Rekap capaian kerja tim minggu pertama Desember dan lampirkan metrik fokus.',
-    duration: '45 menit',
-    deadline: '2026-12-04, 14:00',
-    priority: 'Sangat Mendesak',
-    completed: false,
-  },
-  {
-    id: 3,
-    title: 'Revisi Desain Presentasi Klien',
-    description: 'Perbarui palet warna slide ringkasan dan rapikan grafik perbandingan.',
-    duration: '60 menit',
-    deadline: '2026-12-04, 17:00',
-    priority: 'Mendesak',
-    completed: false,
-  },
-  {
-    id: 4,
-    title: 'Merapikan Catatan Rapat Tim',
-    description: 'Rangkum poin keputusan utama dan bagikan ke folder dokumentasi.',
-    duration: '25 menit',
-    deadline: '2026-12-05, 10:00',
-    priority: 'Sedang',
-    completed: false,
-  },
-  {
-    id: 5,
-    title: 'Membaca Artikel Riset UX',
-    description: 'Catat tiga insight utama tentang kebiasaan fokus pengguna aplikasi produktivitas.',
-    duration: '30 menit',
-    deadline: '2026-12-07, 16:00',
-    priority: 'Rendah',
-    completed: false,
-  },
-]
+const API_BASE_URL = import.meta.env.VITE_API_URL 
+
+function formatDeadlineDisplay(isoString) {
+  if (!isoString) return '-'
+  const date = new Date(isoString)
+  if (Number.isNaN(date.getTime())) return String(isoString)
+
+  const yyyy = date.getFullYear()
+  const mm = String(date.getMonth() + 1).padStart(2, '0')
+  const dd = String(date.getDate()).padStart(2, '0')
+  const hh = String(date.getHours()).padStart(2, '0')
+  const min = String(date.getMinutes()).padStart(2, '0')
+
+  return `${yyyy}-${mm}-${dd}, ${hh}:${min}`
+}
+
+function mapDbTaskToUi(row) {
+  const minutes = row.duration_minutes ?? row.duration_task ?? null
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description || '',
+    duration: minutes ? `${minutes} menit` : '-',
+    durationMinutes: minutes,
+    deadline: formatDeadlineDisplay(row.deadline),
+    rawDeadline: row.deadline || null,
+    priority: row.priority || 'Sedang',
+    completed: row.status === 'completed',
+    status: row.status || 'pending',
+  }
+}
 
 export default function TodoListPage() {
-  const [tasks, setTasks] = useState(initialTodoList)
+  const [tasks, setTasks] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [errorMsg, setErrorMsg] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [activeTab, setActiveTab] = useState('Semua')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingTask, setEditingTask] = useState(null)
 
-  const filteredTasks = useMemo(() => {
-    return tasks.filter((task) => {
-      const matchesSearch =
-        task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        task.description.toLowerCase().includes(searchQuery.toLowerCase())
+  // Ambil user_id yang sedang login (sesuaikan dengan penyimpanan user di aplikasi kamu)
+  const userId = useMemo(() => {
+    try {
+      const savedUser = JSON.parse(localStorage.getItem('user') || 'null')
+      return savedUser?.id || localStorage.getItem('user_id') || null
+    } catch {
+      return localStorage.getItem('user_id') || null
+    }
+  }, [])
 
-      if (activeTab === 'Belum Selesai') return !task.completed && matchesSearch
-      if (activeTab === 'Selesai') return task.completed && matchesSearch
-      return matchesSearch
-    })
-  }, [tasks, searchQuery, activeTab])
+  const fetchTasks = useCallback(async () => {
+    if (!userId) {
+      setIsLoading(false)
+      setErrorMsg('user_id belum ditemukan. Pastikan sudah login.')
+      return
+    }
+
+    try {
+      setIsLoading(true)
+      setErrorMsg('')
+
+      const params = new URLSearchParams({ user_id: String(userId) })
+      if (activeTab === 'Belum Selesai') params.set('status', 'pending')
+      if (activeTab === 'Selesai') params.set('status', 'completed')
+      if (searchQuery.trim()) params.set('search', searchQuery.trim())
+
+      const res = await fetch(`${API_BASE_URL}/tasks?${params.toString()}`)
+      const json = await res.json()
+
+      if (!res.ok) {
+        throw new Error(json.message || 'Gagal memuat daftar tugas')
+      }
+
+      const mapped = Array.isArray(json.data) ? json.data.map(mapDbTaskToUi) : []
+      setTasks(mapped)
+    } catch (err) {
+      console.error(err)
+      setErrorMsg(err.message || 'Terjadi kesalahan saat mengambil tugas')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [userId, activeTab, searchQuery])
+
+  useEffect(() => {
+    fetchTasks()
+  }, [fetchTasks])
 
   const handleToggleTask = (id) => {
     setTasks((prev) =>
@@ -91,14 +112,51 @@ export default function TodoListPage() {
     setIsFormOpen(true)
   }
 
-  const handleSaveTask = (savedTask) => {
-    if (editingTask) {
-      setTasks((prev) => prev.map((t) => (t.id === savedTask.id ? savedTask : t)))
-    } else {
-      setTasks((prev) => [savedTask, ...prev])
+  // Dipanggil saat submit form tambah / edit tugas di TodoFormPage
+  const handleSaveTask = async (formPayload) => {
+    if (!userId) {
+      alert('user_id tidak ditemukan, silakan login ulang.')
+      return
     }
-    setIsFormOpen(false)
-    setEditingTask(null)
+
+    try {
+      // Sesuaikan field dari form ke payload backend
+      const durationValue =
+        formPayload.duration_task ??
+        formPayload.durationMinutes ??
+        (typeof formPayload.duration === 'string'
+          ? formPayload.duration.replace(/\D/g, '')
+          : formPayload.duration)
+
+      const bodyToSend = {
+        user_id: userId,
+        title: formPayload.title,
+        description: formPayload.description || '',
+        duration_task: durationValue ? Number(durationValue) : null,
+        deadline_date: formPayload.deadline_date || formPayload.date || null,
+        deadline_time: formPayload.deadline_time || formPayload.time || null,
+        deadline: formPayload.deadline || null,
+      }
+
+      const res = await fetch(`${API_BASE_URL}/tasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyToSend),
+      })
+
+      const json = await res.json()
+      if (!res.ok) {
+        throw new Error(json.message || 'Gagal menyimpan tugas ke database')
+      }
+
+      const createdUiTask = mapDbTaskToUi(json.data)
+      setTasks((prev) => [createdUiTask, ...prev])
+      setIsFormOpen(false)
+      setEditingTask(null)
+    } catch (err) {
+      console.error(err)
+      alert(err.message || 'Gagal menyimpan tugas')
+    }
   }
 
   return (
@@ -132,9 +190,19 @@ export default function TodoListPage() {
             setActiveTab={setActiveTab}
           />
 
+          {errorMsg && (
+            <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-[13px] text-red-700">
+              {errorMsg}
+            </div>
+          )}
+
           <div className="space-y-3">
-            {filteredTasks.length > 0 ? (
-              filteredTasks.map((task) => (
+            {isLoading ? (
+              <div className="panel p-8 text-center text-[13px] text-[#887b91]">
+                Memuat daftar tugas...
+              </div>
+            ) : tasks.length > 0 ? (
+              tasks.map((task) => (
                 <TodoItemCard
                   key={task.id}
                   task={task}

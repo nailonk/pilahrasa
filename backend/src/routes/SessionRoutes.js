@@ -1,8 +1,16 @@
 import express from 'express';
-import { startSession } from '../controller/SessionController.js';
+import {
+  startSession,
+  finishSession,
+  getSessionHistory,
+  getTasksWithSessionAndBreaks,
+} from '../controller/SessionController.js';
 
 const router = express.Router();
 
-router.post('/', startSession);
+router.post('/sessions', startSession);
+router.patch('/sessions/:id', finishSession);
+router.get('/sessions/history', getSessionHistory);
+router.get('/sessions/tasks-overview', getTasksWithSessionAndBreaks);
 
 export default router;
