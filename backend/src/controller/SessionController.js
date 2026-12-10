@@ -1,3 +1,4 @@
+
 import pool from '../config/db.js';
 
 const uuidRegex =
@@ -19,7 +20,6 @@ export function calculateSessionBreaks(rawDurationMinutes) {
     };
   }
 
-  // Short break tiap kelipatan 30 menit (hanya jika durasi >= 30)
   const shortBreakDuration = 5;
   const shortBreakTriggers = [];
 
@@ -32,14 +32,13 @@ export function calculateSessionBreaks(rawDurationMinutes) {
   const shortBreakCount = shortBreakTriggers.length;
   const totalShortBreakMinutes = shortBreakCount * shortBreakDuration;
 
-  // Semakin lama durasi sesi, semakin panjang long break di akhir (min 10, max 30 menit)
   const longBreakMinutes = Math.min(
     30,
     Math.max(10, 10 + Math.floor(duration / 30) * 5)
   );
 
-  // Susunan timeline sesi
   const timeline = [];
+
   if (shortBreakTriggers.length === 0) {
     timeline.push({
       type: 'focus',
@@ -48,17 +47,20 @@ export function calculateSessionBreaks(rawDurationMinutes) {
     });
   } else {
     let prevMinute = 0;
+
     for (const triggerMinute of shortBreakTriggers) {
       timeline.push({
         type: 'focus',
         label: 'Waktu Fokus',
         durationMinutes: triggerMinute - prevMinute,
       });
+
       timeline.push({
         type: 'short_break',
         label: 'Short Break',
         durationMinutes: shortBreakDuration,
       });
+
       prevMinute = triggerMinute;
     }
 
@@ -89,53 +91,81 @@ export function calculateSessionBreaks(rawDurationMinutes) {
   };
 }
 
-// Mulai sesi baru (menyalin duration_task dari tabel tasks jika sesi fokus)
+// Mulai sesi baru
 export const startSession = async (req, res) => {
   try {
-    const { user_id, task_id = null, session_type = 'focus', break_duration } = req.body;
+    // Identitas pengguna diambil dari token Supabase
+    const userId = req.user.id;
 
-    if (!user_id) {
-      return res.status(400).json({ message: 'user_id wajib diisi' });
-    }
+    const {
+      task_id = null,
+      session_type = 'focus',
+      break_duration,
+    } = req.body;
 
     if (task_id && !uuidRegex.test(task_id)) {
-      return res.status(400).json({ message: 'Format task_id tidak valid' });
+      return res.status(400).json({
+        message: 'Format task_id tidak valid',
+      });
     }
 
     let durationToUse = null;
 
     if (session_type === 'focus') {
       if (!task_id) {
-        return res.status(400).json({ message: 'task_id wajib diisi untuk sesi fokus' });
+        return res.status(400).json({
+          message: 'task_id wajib diisi untuk sesi fokus',
+        });
       }
 
+      // Pastikan tugas memang milik pengguna yang login
       const taskResult = await pool.query(
-        'SELECT id, duration_task FROM tasks WHERE id = $1 AND user_id = $2',
-        [task_id, user_id]
+        `SELECT id, duration_task
+         FROM tasks
+         WHERE id = $1 AND user_id = $2`,
+        [task_id, userId]
       );
 
       if (taskResult.rowCount === 0) {
-        return res.status(404).json({ message: 'Tugas tidak ditemukan' });
+        return res.status(404).json({
+          message: 'Tugas tidak ditemukan',
+        });
       }
 
       durationToUse = taskResult.rows[0].duration_task;
+
       if (!durationToUse || durationToUse <= 0) {
-        return res.status(400).json({ message: 'Tugas belum memiliki durasi yang valid' });
+        return res.status(400).json({
+          message: 'Tugas belum memiliki durasi yang valid',
+        });
       }
     } else {
       durationToUse = Number(break_duration) || 5;
+
+      if (durationToUse <= 0) {
+        return res.status(400).json({
+          message: 'Durasi break harus lebih dari 0',
+        });
+      }
     }
 
     const result = await pool.query(
       `INSERT INTO focus_sessions (
-         user_id, task_id, session_type, duration_task, status, started_at
-       )
-       VALUES ($1, $2, $3, $4, 'running', NOW())
-       RETURNING *`,
-      [user_id, task_id, session_type, Math.round(durationToUse)]
+        user_id,
+        task_id,
+        session_type,
+        duration_task,
+        status,
+        started_at
+      )
+      VALUES ($1, $2, $3, $4, 'running', NOW())
+      RETURNING *`,
+      [userId, task_id, session_type, Math.round(durationToUse)]
     );
 
-    const breakPlan = calculateSessionBreaks(result.rows[0].duration_task);
+    const breakPlan = calculateSessionBreaks(
+      result.rows[0].duration_task
+    );
 
     return res.status(201).json({
       message: 'Sesi dimulai',
@@ -146,120 +176,147 @@ export const startSession = async (req, res) => {
     });
   } catch (err) {
     console.error(err);
-    return res.status(500).json({ message: 'Gagal memulai sesi', error: err.message });
+
+    return res.status(500).json({
+      message: 'Gagal memulai sesi',
+      error: err.message,
+    });
   }
 };
 
 // Selesaikan atau batalkan sesi
 export const finishSession = async (req, res) => {
   try {
+    const userId = req.user.id;
     const { id } = req.params;
     const { status = 'completed' } = req.body;
 
     if (!uuidRegex.test(id)) {
-      return res.status(400).json({ message: 'Format id sesi tidak valid' });
+      return res.status(400).json({
+        message: 'Format id sesi tidak valid',
+      });
     }
 
     if (!['completed', 'cancelled'].includes(status)) {
-      return res.status(400).json({ message: "Status hanya boleh 'completed' atau 'cancelled'" });
+      return res.status(400).json({
+        message: "Status hanya boleh 'completed' atau 'cancelled'",
+      });
     }
 
+    // Sesi hanya bisa diperbarui oleh pemiliknya
     const result = await pool.query(
       `UPDATE focus_sessions
        SET status = $1, ended_at = NOW()
-       WHERE id = $2
+       WHERE id = $2 AND user_id = $3
        RETURNING *`,
-      [status, id]
+      [status, id, userId]
     );
 
     if (result.rowCount === 0) {
-      return res.status(404).json({ message: 'Sesi tidak ditemukan' });
+      return res.status(404).json({
+        message: 'Sesi tidak ditemukan',
+      });
     }
 
     return res.json({
-      message: status === 'completed' ? 'Sesi selesai' : 'Sesi dibatalkan',
+      message: status === 'completed'
+        ? 'Sesi selesai'
+        : 'Sesi dibatalkan',
       data: result.rows[0],
     });
   } catch (err) {
     console.error(err);
-    return res.status(500).json({ message: 'Gagal memperbarui sesi', error: err.message });
+
+    return res.status(500).json({
+      message: 'Gagal memperbarui sesi',
+      error: err.message,
+    });
   }
 };
 
 // Ambil riwayat sesi fokus
 export const getSessionHistory = async (req, res) => {
   try {
-    const { user_id, limit = 10 } = req.query;
+    const userId = req.user.id;
+    const { limit = 10 } = req.query;
 
-    if (!user_id) {
-      return res.status(400).json({ message: 'user_id wajib diisi' });
-    }
-
-    const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 100);
+    const safeLimit = Math.min(
+      Math.max(Number(limit) || 10, 1),
+      100
+    );
 
     const result = await pool.query(
       `SELECT
-         s.id,
-         s.user_id,
-         s.task_id,
-         t.title AS task_title,
-         s.session_type,
-         s.duration_task,
-         s.status,
-         s.started_at,
-         s.ended_at
-       FROM focus_sessions s
-       LEFT JOIN tasks t ON t.id = s.task_id
-       WHERE s.user_id = $1
-       ORDER BY s.started_at DESC
-       LIMIT $2`,
-      [user_id, safeLimit]
+        s.id,
+        s.user_id,
+        s.task_id,
+        t.title AS task_title,
+        s.session_type,
+        s.duration_task,
+        s.status,
+        s.started_at,
+        s.ended_at
+      FROM focus_sessions s
+      LEFT JOIN tasks t ON t.id = s.task_id
+      WHERE s.user_id = $1
+      ORDER BY s.started_at DESC
+      LIMIT $2`,
+      [userId, safeLimit]
     );
 
-    return res.json({ data: result.rows });
+    return res.json({
+      data: result.rows,
+    });
   } catch (err) {
     console.error(err);
-    return res.status(500).json({ message: 'Gagal mengambil riwayat sesi', error: err.message });
+
+    return res.status(500).json({
+      message: 'Gagal mengambil riwayat sesi',
+      error: err.message,
+    });
   }
 };
 
-// Ambil semua tugas (belum & sudah dikerjakan) + durasi dari session + perhitungan break
+// Ambil semua tugas + sesi terbaru + perhitungan break
 export const getTasksWithSessionAndBreaks = async (req, res) => {
   try {
-    const { user_id } = req.query;
-
-    if (!user_id) {
-      return res.status(400).json({ message: 'user_id wajib diisi' });
-    }
+    const userId = req.user.id;
 
     const result = await pool.query(
       `SELECT
-         t.id,
-         t.user_id,
-         t.title,
-         t.description,
-         t.duration_task AS task_duration_minutes,
-         t.deadline,
-         t.status,
-         t.created_at,
-         t.updated_at,
-         latest_session.id AS session_id,
-         latest_session.duration_task AS session_duration_minutes,
-         latest_session.session_type,
-         latest_session.status AS session_status,
-         latest_session.started_at,
-         latest_session.ended_at
-       FROM tasks t
-       LEFT JOIN LATERAL (
-         SELECT id, duration_task, session_type, status, started_at, ended_at
-         FROM focus_sessions fs
-         WHERE fs.task_id = t.id AND fs.user_id = t.user_id
-         ORDER BY fs.started_at DESC
-         LIMIT 1
-       ) latest_session ON true
-       WHERE t.user_id = $1
-       ORDER BY t.deadline ASC NULLS LAST, t.created_at DESC`,
-      [user_id]
+        t.id,
+        t.user_id,
+        t.title,
+        t.description,
+        t.duration_task AS task_duration_minutes,
+        t.deadline,
+        t.status,
+        t.created_at,
+        t.updated_at,
+        latest_session.id AS session_id,
+        latest_session.duration_task AS session_duration_minutes,
+        latest_session.session_type,
+        latest_session.status AS session_status,
+        latest_session.started_at,
+        latest_session.ended_at
+      FROM tasks t
+      LEFT JOIN LATERAL (
+        SELECT
+          id,
+          duration_task,
+          session_type,
+          status,
+          started_at,
+          ended_at
+        FROM focus_sessions fs
+        WHERE fs.task_id = t.id
+          AND fs.user_id = t.user_id
+        ORDER BY fs.started_at DESC
+        LIMIT 1
+      ) latest_session ON true
+      WHERE t.user_id = $1
+      ORDER BY t.deadline ASC NULLS LAST, t.created_at DESC`,
+      [userId]
     );
 
     const pendingTasks = [];
@@ -267,10 +324,17 @@ export const getTasksWithSessionAndBreaks = async (req, res) => {
 
     const enrichedTasks = result.rows.map((row) => {
       const activeDurationMinutes =
-        row.session_duration_minutes ?? row.task_duration_minutes ?? 0;
+        row.session_duration_minutes ??
+        row.task_duration_minutes ??
+        0;
 
-      const breakPlan = calculateSessionBreaks(activeDurationMinutes);
-      const isDone = row.status === 'done' || row.status === 'completed';
+      const breakPlan = calculateSessionBreaks(
+        activeDurationMinutes
+      );
+
+      const isDone =
+        row.status === 'done' ||
+        row.status === 'completed';
 
       const item = {
         ...row,
@@ -296,6 +360,7 @@ export const getTasksWithSessionAndBreaks = async (req, res) => {
     });
   } catch (err) {
     console.error(err);
+
     return res.status(500).json({
       message: 'Gagal mengambil data tugas dan sesi',
       error: err.message,

@@ -1,3 +1,4 @@
+
 import { jwtVerify, createRemoteJWKSet } from 'jose';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -26,16 +27,26 @@ export const verifySupabaseToken = async (req, res, next) => {
       issuer: `${SUPABASE_URL}/auth/v1`,
     });
 
-   req.user = {
-  id: payload.sub,
-  email: payload.email,
-  googleId:
-    payload.user_metadata?.provider_id ||
-    payload.user_metadata?.sub,
-};
+    if (!payload.sub || !payload.email) {
+      return res.status(401).json({
+        message: 'Identitas pengguna tidak lengkap',
+      });
+    }
+
+    req.user = {
+      id: payload.sub,
+      email: payload.email,
+      fullName:
+        payload.user_metadata?.full_name ||
+        payload.user_metadata?.name ||
+        null,
+      googleId: payload.user_metadata?.provider_id || null,
+    };
 
     next();
   } catch (error) {
+    console.error('Verifikasi token gagal:', error.message);
+
     return res.status(401).json({
       message: 'Token tidak valid atau sudah kedaluwarsa',
     });

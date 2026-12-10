@@ -36,7 +36,6 @@ const durationUnitSchema = Joi.string()
   .optional();
 
 export const addTaskSchema = Joi.object({
-  user_id: Joi.alternatives().try(Joi.number().integer().positive(), Joi.string().trim().min(1)).required(),
   title: Joi.string().trim().min(1).max(255).required(),
   description: Joi.string().trim().allow('', null).optional(),
   duration_task: Joi.number().min(0).allow(null, '').optional(),
@@ -60,7 +59,6 @@ export const addTaskSchema = Joi.object({
 });
 
 export const getTasksQuerySchema = Joi.object({
-  user_id: Joi.alternatives().try(Joi.number().integer().positive(), Joi.string().trim().min(1)).required(),
   status: Joi.string().valid('all', 'pending', 'done').optional(),
   search: Joi.string().trim().allow('', null).optional(),
 });

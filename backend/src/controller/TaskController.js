@@ -1,3 +1,4 @@
+
 import pool from '../config/db.js';
 import {
   addTaskSchema,
@@ -16,27 +17,38 @@ const toMinutes = (duration, unit = 'menit') => {
   }
 
   const num = Number(duration);
+
   if (Number.isNaN(num)) {
     return null;
   }
 
   const normalizedUnit = String(unit || 'menit').trim().toLowerCase();
-  if (normalizedUnit === 'jam' || normalizedUnit === 'hour' || normalizedUnit === 'hours') {
+
+  if (
+    normalizedUnit === 'jam' ||
+    normalizedUnit === 'hour' ||
+    normalizedUnit === 'hours'
+  ) {
     return Math.round(num * 60);
   }
 
   return Math.round(num);
 };
 
+// ADD TASK
 export const addTask = async (req, res) => {
   try {
+    const userId = req.user.id;
+
     const { error, value } = addTaskSchema.validate(req.body, {
       abortEarly: true,
       stripUnknown: true,
     });
 
     if (error) {
-      return res.status(400).json({ message: error.details[0].message });
+      return res.status(400).json({
+        message: error.details[0].message,
+      });
     }
 
     const { value: parsedDeadline, error: deadlineError } = parseDeadline(
@@ -45,19 +57,31 @@ export const addTask = async (req, res) => {
     );
 
     if (deadlineError) {
-      return res.status(400).json({ message: deadlineError });
+      return res.status(400).json({
+        message: deadlineError,
+      });
     }
 
-    const parsedDuration = toMinutes(value.duration_task, value.duration_unit);
+    const parsedDuration = toMinutes(
+      value.duration_task,
+      value.duration_unit
+    );
 
     const result = await pool.query(
       `INSERT INTO tasks (
-         user_id, title, description, duration_task, deadline, status, created_at, updated_at
-       )
-       VALUES ($1, $2, $3, $4, $5, 'pending', NOW(), NOW())
-       RETURNING *`,
+        user_id,
+        title,
+        description,
+        duration_task,
+        deadline,
+        status,
+        created_at,
+        updated_at
+      )
+      VALUES ($1, $2, $3, $4, $5, 'pending', NOW(), NOW())
+      RETURNING *`,
       [
-        value.user_id,
+        userId,
         value.title,
         value.description || null,
         parsedDuration,
@@ -65,17 +89,21 @@ export const addTask = async (req, res) => {
       ]
     );
 
-    res.status(201).json({
+    return res.status(201).json({
       message: 'Tugas berhasil ditambahkan',
       data: result.rows[0],
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: 'Gagal menambahkan tugas', error: err.message });
+
+    return res.status(500).json({
+      message: 'Gagal menambahkan tugas',
+      error: err.message,
+    });
   }
 };
 
-// get all tugas
+// GET ALL TASKS
 export const getTasks = async (req, res) => {
   try {
     const { error, value } = getTasksQuerySchema.validate(req.query, {
@@ -84,11 +112,15 @@ export const getTasks = async (req, res) => {
     });
 
     if (error) {
-      return res.status(400).json({ message: error.details[0].message });
+      return res.status(400).json({
+        message: error.details[0].message,
+      });
     }
 
+    const userId = req.user.id;
+
     const conditions = ['user_id = $1'];
-    const values = [value.user_id];
+    const values = [userId];
 
     if (value.status && value.status !== 'all') {
       values.push(value.status);
@@ -97,7 +129,9 @@ export const getTasks = async (req, res) => {
 
     if (value.search) {
       values.push(`%${value.search}%`);
-      conditions.push(`(title ILIKE $${values.length} OR description ILIKE $${values.length})`);
+      conditions.push(
+        `(title ILIKE $${values.length} OR description ILIKE $${values.length})`
+      );
     }
 
     const result = await pool.query(
@@ -107,20 +141,29 @@ export const getTasks = async (req, res) => {
       values
     );
 
-    res.json({ data: result.rows });
+    return res.json({
+      data: result.rows,
+    });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: 'Gagal mengambil daftar tugas', error: err.message });
+
+    return res.status(500).json({
+      message: 'Gagal mengambil daftar tugas',
+      error: err.message,
+    });
   }
 };
 
-// Update status
+// UPDATE TASK STATUS
 export const updateTaskStatus = async (req, res) => {
   try {
+    const userId = req.user.id;
     const { id } = req.params;
 
     if (!uuidRegex.test(id)) {
-      return res.status(400).json({ message: 'Format id tugas tidak valid' });
+      return res.status(400).json({
+        message: 'Format id tugas tidak valid',
+      });
     }
 
     const { error, value } = updateTaskStatusSchema.validate(req.body, {
@@ -129,38 +172,49 @@ export const updateTaskStatus = async (req, res) => {
     });
 
     if (error) {
-      return res.status(400).json({ message: error.details[0].message });
+      return res.status(400).json({
+        message: error.details[0].message,
+      });
     }
 
     const result = await pool.query(
       `UPDATE tasks
        SET status = $1, updated_at = NOW()
-       WHERE id = $2
+       WHERE id = $2 AND user_id = $3
        RETURNING *`,
-      [value.status, id]
+      [value.status, id, userId]
     );
 
     if (result.rowCount === 0) {
-      return res.status(404).json({ message: 'Tugas tidak ditemukan' });
+      return res.status(404).json({
+        message: 'Tugas tidak ditemukan',
+      });
     }
 
-    res.json({
+    return res.json({
       message: 'Status tugas berhasil diperbarui',
       data: result.rows[0],
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: 'Gagal memperbarui status tugas', error: err.message });
+
+    return res.status(500).json({
+      message: 'Gagal memperbarui status tugas',
+      error: err.message,
+    });
   }
 };
 
-// Update task
+// UPDATE TASK
 export const updateTask = async (req, res) => {
   try {
+    const userId = req.user.id;
     const { id } = req.params;
 
     if (!uuidRegex.test(id)) {
-      return res.status(400).json({ message: 'Format id tugas tidak valid' });
+      return res.status(400).json({
+        message: 'Format id tugas tidak valid',
+      });
     }
 
     const { error, value } = updateTaskSchema.validate(req.body, {
@@ -169,12 +223,21 @@ export const updateTask = async (req, res) => {
     });
 
     if (error) {
-      return res.status(400).json({ message: error.details[0].message });
+      return res.status(400).json({
+        message: error.details[0].message,
+      });
     }
 
-    const existingResult = await pool.query('SELECT * FROM tasks WHERE id = $1', [id]);
+    // Pastikan tugas memang milik pengguna yang sedang login
+    const existingResult = await pool.query(
+      'SELECT * FROM tasks WHERE id = $1 AND user_id = $2',
+      [id, userId]
+    );
+
     if (existingResult.rowCount === 0) {
-      return res.status(404).json({ message: 'Tugas tidak ditemukan' });
+      return res.status(404).json({
+        message: 'Tugas tidak ditemukan',
+      });
     }
 
     const existingTask = existingResult.rows[0];
@@ -192,18 +255,26 @@ export const updateTask = async (req, res) => {
     }
 
     if (value.duration_task !== undefined) {
-      const parsedDuration = toMinutes(value.duration_task, value.duration_unit);
+      const parsedDuration = toMinutes(
+        value.duration_task,
+        value.duration_unit
+      );
+
       values.push(parsedDuration);
       updates.push(`duration_task = $${values.length}`);
     }
 
-    if (value.deadline_date !== undefined || value.deadline_time !== undefined) {
+    if (
+      value.deadline_date !== undefined ||
+      value.deadline_time !== undefined
+    ) {
       const hasDateInput = value.deadline_date !== undefined;
       const hasTimeInput = value.deadline_time !== undefined;
 
       if (!hasDateInput && hasTimeInput && !existingTask.deadline) {
         return res.status(400).json({
-          message: 'deadline_date (YYYY-MM-DD) wajib diisi jika tugas belum punya deadline',
+          message:
+            'deadline_date (YYYY-MM-DD) wajib diisi jika tugas belum punya deadline',
         });
       }
 
@@ -216,16 +287,23 @@ export const updateTask = async (req, res) => {
           }).format(new Date(existingTask.deadline))
         : null;
 
-      const dateToUse = hasDateInput ? value.deadline_date || null : fallbackDate;
-      const timeToUse = hasTimeInput ? value.deadline_time || null : null;
+      const dateToUse = hasDateInput
+        ? value.deadline_date || null
+        : fallbackDate;
 
-      const { value: parsedDeadline, error: deadlineError } = parseDeadline(
-        dateToUse,
-        timeToUse
-      );
+      const timeToUse = hasTimeInput
+        ? value.deadline_time || null
+        : null;
+
+      const {
+        value: parsedDeadline,
+        error: deadlineError,
+      } = parseDeadline(dateToUse, timeToUse);
 
       if (deadlineError) {
-        return res.status(400).json({ message: deadlineError });
+        return res.status(400).json({
+          message: deadlineError,
+        });
       }
 
       values.push(parsedDeadline);
@@ -238,50 +316,78 @@ export const updateTask = async (req, res) => {
     }
 
     updates.push('updated_at = NOW()');
+
+    // Tambahkan ID tugas dan ID pemilik
     values.push(id);
+    const taskIdPosition = values.length;
+
+    values.push(userId);
+    const userIdPosition = values.length;
 
     const result = await pool.query(
       `UPDATE tasks
        SET ${updates.join(', ')}
-       WHERE id = $${values.length}
+       WHERE id = $${taskIdPosition}
+       AND user_id = $${userIdPosition}
        RETURNING *`,
       values
     );
 
-    res.json({
+    if (result.rowCount === 0) {
+      return res.status(404).json({
+        message: 'Tugas tidak ditemukan',
+      });
+    }
+
+    return res.json({
       message: 'Tugas berhasil diperbarui',
       data: result.rows[0],
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: 'Gagal memperbarui tugas', error: err.message });
+
+    return res.status(500).json({
+      message: 'Gagal memperbarui tugas',
+      error: err.message,
+    });
   }
 };
 
-// Delete task
+// DELETE TASK
 export const deleteTask = async (req, res) => {
   try {
+    const userId = req.user.id;
     const { id } = req.params;
 
     if (!uuidRegex.test(id)) {
-      return res.status(400).json({ message: 'Format id tugas tidak valid' });
+      return res.status(400).json({
+        message: 'Format id tugas tidak valid',
+      });
     }
 
     const result = await pool.query(
-      'DELETE FROM tasks WHERE id = $1 RETURNING *',
-      [id]
+      `DELETE FROM tasks
+       WHERE id = $1 AND user_id = $2
+       RETURNING *`,
+      [id, userId]
     );
 
     if (result.rowCount === 0) {
-      return res.status(404).json({ message: 'Tugas tidak ditemukan' });
+      return res.status(404).json({
+        message: 'Tugas tidak ditemukan',
+      });
     }
 
-    res.json({
+    return res.json({
       message: 'Tugas berhasil dihapus',
       data: result.rows[0],
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: 'Gagal menghapus tugas', error: err.message });
+
+    return res.status(500).json({
+      message: 'Gagal menghapus tugas',
+      error: err.message,
+    });
   }
 };

@@ -6,7 +6,11 @@ import {
   getTasksWithSessionAndBreaks,
 } from '../controller/SessionController.js';
 
+import { verifySupabaseToken } from '../middleware/verifySupabaseToken.js';
+
 const router = express.Router();
+
+router.use(verifySupabaseToken);
 
 router.post('/sessions', startSession);
 router.patch('/sessions/:id', finishSession);
