@@ -357,12 +357,12 @@ export default function App() {
             }
           />
 
-        ) : activePage === 'To-Do List' ? (
-          <TodoListPage
-            onOpenAddForm={() =>
-              setActivePage('Tambah Tugas')
-            }
-          />
+              // App.jsx
+      ) : activePage === 'To-Do List' ? (
+        <TodoListPage
+          session={session}
+          onOpenAddForm={() => setActivePage('Tambah Tugas')}
+        />
 
         ) : activePage === 'Tambah Tugas' ? (
           <main className="page-content">

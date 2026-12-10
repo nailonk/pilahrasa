@@ -91,8 +91,15 @@ const handleSubmit = async (e) => {
       return
     }
 
-    if (!data?.user) {
+   if (!data?.user) {
       setErrorMsg('Data akun tidak ditemukan.')
+      return
+    }
+
+    // Jika Supabase tidak melempar error tapi identities kosong,
+    // biasanya menandakan email sudah terdaftar sebelumnya.
+    if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      setErrorMsg('Email ini sudah terdaftar. Silakan login.')
       return
     }
 
