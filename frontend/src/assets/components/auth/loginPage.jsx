@@ -1,15 +1,18 @@
-
 import { useState } from 'react'
 import { Lock, Mail, Eye, EyeOff } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 
-export default function LoginPage({ onLogin, onNavigateRegister }) {
+export default function LoginPage({
+  onLogin,
+  onNavigateRegister,
+  initialMessage = '',
+}) {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [resetLoading, setResetLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
-  const [successMsg, setSuccessMsg] = useState('')
+  const [successMsg, setSuccessMsg] = useState(initialMessage)
 
   const [formData, setFormData] = useState({
     email: '',
@@ -17,6 +20,7 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
     rememberMe: false,
   })
 
+  // LOGIN EMAIL DAN PASSWORD
   const handleSubmit = async (e) => {
     e.preventDefault()
 
@@ -57,9 +61,6 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
       }
 
       console.log('LOGIN BERHASIL:', data.user.email)
-
-      // App.jsx mendeteksi session melalui onAuthStateChange
-      // dan otomatis menampilkan dashboard.
     } catch (error) {
       console.error('LOGIN ERROR:', error)
       setErrorMsg(error.message || 'Terjadi kesalahan saat login.')
@@ -68,6 +69,7 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
     }
   }
 
+  // LOGIN DENGAN GOOGLE
   const handleGoogleClick = async () => {
     setErrorMsg('')
     setSuccessMsg('')
@@ -82,6 +84,7 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
     }
   }
 
+  // LUPA PASSWORD
   const handleForgotPassword = async () => {
     const email = formData.email.trim().toLowerCase()
 
@@ -97,7 +100,7 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: `${window.location.origin}/?auth=password-reset`,
       })
 
       if (error) throw error
@@ -115,13 +118,18 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
 
   return (
     <div className="flex min-h-screen w-full bg-white">
-      {/* Sisi Kiri */}
+      {/* SISI KIRI */}
       <div className="hidden lg:flex lg:w-1/2 flex-col justify-between bg-[#fff9fc] p-12 border-r border-[#f8eef3] relative overflow-hidden">
         <div>
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0f5] border border-[#fce4ee]">
-              <img src="/images/logo.png" alt="Logo" className="h-6 w-6 object-contain" />
+              <img
+                src="/images/logo.png"
+                alt="Logo"
+                className="h-6 w-6 object-contain"
+              />
             </div>
+
             <span className="text-[17px] font-bold tracking-tight text-[#3b2d45]">
               pilahrasa
             </span>
@@ -141,6 +149,7 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
                 <span className="text-[13px] font-bold text-[#3d3047]">
                   Target Fokus Hari Ini
                 </span>
+
                 <span className="rounded-full bg-[#f6f3fc] px-2.5 py-0.5 text-[10px] font-semibold text-[#8b79b3]">
                   25:00
                 </span>
@@ -154,6 +163,7 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
                       Menyusun Laporan Mingguan
                     </span>
                   </div>
+
                   <span className="rounded-full bg-[#e6f4ea] px-2 py-0.5 text-[9px] font-semibold text-[#137333]">
                     Selesai
                   </span>
@@ -166,6 +176,7 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
                       Revisi Presentasi Klien
                     </span>
                   </div>
+
                   <span className="rounded-full bg-[#fce8e6] px-2 py-0.5 text-[9px] font-semibold text-[#c5221f]">
                     Mendesak
                   </span>
@@ -180,24 +191,27 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
         </p>
       </div>
 
-      {/* Sisi Kanan */}
+      {/* SISI KANAN */}
       <div className="flex w-full lg:w-1/2 items-center justify-center p-8 sm:p-12">
         <div className="w-full max-w-[420px]">
           <div className="mb-8">
             <h2 className="text-[26px] font-bold tracking-tight text-[#3d3047]">
               Selamat Datang Kembali!
             </h2>
+
             <p className="mt-1 text-[13px] text-[#887b91]">
               Masuk ke akun pilahrasa untuk melanjutkan aktivitasmu.
             </p>
           </div>
 
+          {/* PESAN ERROR */}
           {errorMsg && (
             <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-600">
               {errorMsg}
             </div>
           )}
 
+          {/* PESAN SUKSES */}
           {successMsg && (
             <div className="mb-4 rounded-xl border border-green-200 bg-green-50 px-3.5 py-2.5 text-[12px] text-green-700">
               {successMsg}
@@ -205,14 +219,17 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Email */}
+            {/* EMAIL */}
             <div>
               <label className="mb-1.5 block text-[12px] font-semibold text-[#44364d]">
                 Email
               </label>
 
               <div className="relative">
-                <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]" />
+                <Mail
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]"
+                />
 
                 <input
                   type="email"
@@ -221,21 +238,27 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
                   placeholder="Masukkan email kamu"
                   value={formData.email}
                   onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
+                    setFormData({
+                      ...formData,
+                      email: e.target.value,
+                    })
                   }
                   className="w-full rounded-xl border border-[#f2e8ef] bg-[#fffbfe] py-3 pl-10 pr-4 text-[13px] text-[#44364d] placeholder-[#b2a6b8] outline-none transition focus:border-[#efa0c5] focus:bg-white"
                 />
               </div>
             </div>
 
-            {/* Password */}
+            {/* PASSWORD */}
             <div>
               <label className="mb-1.5 block text-[12px] font-semibold text-[#44364d]">
                 Password
               </label>
 
               <div className="relative">
-                <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]" />
+                <Lock
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]"
+                />
 
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -244,7 +267,10 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
                   placeholder="Masukkan password kamu"
                   value={formData.password}
                   onChange={(e) =>
-                    setFormData({ ...formData, password: e.target.value })
+                    setFormData({
+                      ...formData,
+                      password: e.target.value,
+                    })
                   }
                   className="w-full rounded-xl border border-[#f2e8ef] bg-[#fffbfe] py-3 pl-10 pr-10 text-[13px] text-[#44364d] placeholder-[#b2a6b8] outline-none transition focus:border-[#efa0c5] focus:bg-white"
                 />
@@ -259,7 +285,7 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
               </div>
             </div>
 
-            {/* Ingat Saya & Lupa Password */}
+            {/* INGAT SAYA & LUPA PASSWORD */}
             <div className="flex items-center justify-between pt-1">
               <div className="flex items-center gap-2">
                 <input
@@ -293,7 +319,7 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
               </button>
             </div>
 
-            {/* Tombol Masuk */}
+            {/* TOMBOL MASUK */}
             <button
               type="submit"
               disabled={loading || googleLoading || resetLoading}
@@ -303,17 +329,18 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
             </button>
           </form>
 
-          {/* Pemisah */}
+          {/* PEMISAH */}
           <div className="relative my-6 text-center">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-[#f2e8ef]" />
             </div>
+
             <span className="relative bg-white px-3 text-[11px] text-[#9c91a1]">
               atau
             </span>
           </div>
 
-          {/* Google */}
+          {/* GOOGLE */}
           <button
             type="button"
             disabled={loading || googleLoading || resetLoading}
@@ -327,10 +354,12 @@ export default function LoginPage({ onLogin, onNavigateRegister }) {
               <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.22 0 3.16 2.68 1.2 6.6l4.08 3.15c.95-2.84 3.6-4.95 6.72-4.95z" />
             </svg>
 
-            {googleLoading ? 'Mengalihkan ke Google...' : 'Masuk dengan Google'}
+            {googleLoading
+              ? 'Mengalihkan ke Google...'
+              : 'Masuk dengan Google'}
           </button>
 
-          {/* Daftar */}
+          {/* DAFTAR */}
           <p className="mt-6 text-center text-[12px] text-[#887b91]">
             Belum punya akun?{' '}
             <button

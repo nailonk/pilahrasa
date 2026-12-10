@@ -13,6 +13,7 @@ export default function RegisterPage({
   const [googleLoading, setGoogleLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [infoMsg, setInfoMsg] = useState('')
+  const [verificationSent, setVerificationSent] = useState(false)
 
   const [formData, setFormData] = useState({
     name: '',
@@ -23,110 +24,108 @@ export default function RegisterPage({
   })
 
   // REGISTER EMAIL DAN PASSWORD
-  
-const handleSubmit = async (e) => {
-  e.preventDefault()
+  const handleSubmit = async (e) => {
+    e.preventDefault()
 
-  setErrorMsg('')
-  setInfoMsg('')
+    setErrorMsg('')
+    setInfoMsg('')
 
-  const name = formData.name.trim()
-  const email = formData.email.trim().toLowerCase()
-  const password = formData.password
-  const confirmPassword = formData.confirmPassword
+    const name = formData.name.trim()
+    const email = formData.email.trim().toLowerCase()
+    const password = formData.password
+    const confirmPassword = formData.confirmPassword
 
-  if (!name || !email) {
-    setErrorMsg('Nama dan email wajib diisi.')
-    return
-  }
+    if (!name || !email) {
+      setErrorMsg('Nama dan email wajib diisi.')
+      return
+    }
 
-  if (password.length < 8) {
-    setErrorMsg('Password minimal 8 karakter.')
-    return
-  }
+    if (password.length < 8) {
+      setErrorMsg('Password minimal 8 karakter.')
+      return
+    }
 
-  if (password !== confirmPassword) {
-    setErrorMsg('Password dan konfirmasi password tidak sama.')
-    return
-  }
+    if (password !== confirmPassword) {
+      setErrorMsg('Password dan konfirmasi password tidak sama.')
+      return
+    }
 
-  if (!formData.agree) {
-    setErrorMsg('Silakan setujui syarat dan ketentuan.')
-    return
-  }
+    if (!formData.agree) {
+      setErrorMsg('Silakan setujui syarat dan ketentuan.')
+      return
+    }
 
-  setLoading(true)
+    setLoading(true)
 
-  try {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: name,
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: name,
+          },
+          emailRedirectTo: `${window.location.origin}/?auth=email-confirmation`,
         },
-      },
-    })
+      })
 
-    if (error) {
-      console.error('REGISTER ERROR:', error)
+      if (error) {
+        console.error('REGISTER ERROR:', error)
 
+        if (
+          error.code === 'user_already_exists' ||
+          error.message?.toLowerCase().includes('already registered')
+        ) {
+          setErrorMsg('Email ini sudah terdaftar. Silakan login.')
+        } else if (error.code === 'weak_password') {
+          setErrorMsg('Password terlalu lemah.')
+        } else if (error.status === 429) {
+          setErrorMsg(
+            'Terlalu banyak percobaan registrasi. Silakan tunggu sebelum mencoba lagi.'
+          )
+        } else {
+          setErrorMsg(error.message || 'Registrasi gagal.')
+        }
+
+        return
+      }
+
+      if (!data?.user) {
+        setErrorMsg('Data akun tidak ditemukan.')
+        return
+      }
+
+      // Periksa kemungkinan email sudah terdaftar
       if (
-        error.code === 'user_already_exists' ||
-        error.message?.toLowerCase().includes('already registered')
+        Array.isArray(data.user.identities) &&
+        data.user.identities.length === 0
       ) {
-        setErrorMsg(
-          'Email ini sudah terdaftar. Silakan login.'
-        )
-      } else if (error.code === 'weak_password') {
-        setErrorMsg('Password terlalu lemah.')
-      } else if (error.status === 429) {
-        setErrorMsg(
-          'Terlalu banyak percobaan registrasi. Silakan tunggu sebelum mencoba lagi.'
-        )
-      } else {
-        setErrorMsg(error.message || 'Registrasi gagal.')
+        setErrorMsg('Email ini sudah terdaftar. Silakan login.')
+        return
       }
 
-      return
-    }
+      // Pastikan pengguna tidak langsung masuk ke Dashboard
+      if (data.session) {
+        const { error: signOutError } =
+          await supabase.auth.signOut({ scope: 'local' })
 
-   if (!data?.user) {
-      setErrorMsg('Data akun tidak ditemukan.')
-      return
-    }
-
-    // Jika Supabase tidak melempar error tapi identities kosong,
-    // biasanya menandakan email sudah terdaftar sebelumnya.
-    if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-      setErrorMsg('Email ini sudah terdaftar. Silakan login.')
-      return
-    }
-
-    // Jika Supabase langsung memberikan session,
-    // tutup session agar pengguna tetap harus login.
-    if (data.session) {
-      const { error: signOutError } =
-        await supabase.auth.signOut()
-
-      if (signOutError) {
-        throw signOutError
+        if (signOutError) {
+          throw signOutError
+        }
       }
+
+      console.log('REGISTER BERHASIL:', data.user.email)
+
+      // Tampilkan halaman pemberitahuan verifikasi
+      setVerificationSent(true)
+
+    } catch (error) {
+      console.error('REGISTER ERROR:', error)
+      setErrorMsg(error.message || 'Terjadi kesalahan saat registrasi.')
+    } finally {
+      setLoading(false)
     }
-
-    console.log('REGISTER BERHASIL:', data.user.email)
-
-    // Kembali ke halaman login.
-    onNavigateLogin()
-
-  } catch (error) {
-    console.error('REGISTER ERROR:', error)
-    setErrorMsg(error.message || 'Terjadi kesalahan saat registrasi.')
-  } finally {
-    setLoading(false)
   }
-}
-
 
   // REGISTER DENGAN GOOGLE
   const handleGoogleRegister = async () => {
@@ -142,6 +141,50 @@ const handleSubmit = async (e) => {
       setErrorMsg('Gagal memulai daftar dengan Google.')
       setGoogleLoading(false)
     }
+  }
+
+  // HALAMAN SETELAH REGISTER BERHASIL
+  if (verificationSent) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#fff9fc] p-6">
+        <div className="w-full max-w-md rounded-2xl border border-[#f5d9e5] bg-white p-8 text-center shadow-sm">
+
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#fff0f5]">
+            <Mail size={30} className="text-[#d46b9a]" />
+          </div>
+
+          <h2 className="text-2xl font-bold text-[#3d3047]">
+            Cek Email Kamu!
+          </h2>
+
+          <p className="mt-3 text-sm leading-relaxed text-[#887b91]">
+            Kami sudah mengirimkan link verifikasi ke:
+          </p>
+
+          <p className="mt-2 break-all font-semibold text-[#a75c83]">
+            {formData.email.trim().toLowerCase()}
+          </p>
+
+          <p className="mt-4 text-sm leading-relaxed text-[#887b91]">
+            Silakan buka email tersebut dan klik tombol verifikasi.
+            Setelah berhasil, kamu akan diarahkan kembali ke halaman Login.
+          </p>
+
+          <button
+            type="button"
+            onClick={onNavigateLogin}
+            className="mt-7 w-full rounded-xl bg-[#f3c6db] py-3 text-sm font-semibold text-[#492d40] transition hover:bg-[#efa0c5]"
+          >
+            Kembali ke Login
+          </button>
+
+          <p className="mt-4 text-xs text-[#a99eb2]">
+            Tidak menemukan email? Periksa folder Spam.
+          </p>
+
+        </div>
+      </div>
+    )
   }
 
   return (

@@ -4,6 +4,8 @@ import { supabase } from './lib/supabase'
 
 import LoginPage from './assets/components/auth/loginPage'
 import RegisterPage from './assets/components/auth/registerPage'
+import ResetPassword from './assets/components/auth/resetPassword'
+
 import Sidebar from './assets/components/dashboard/sidebar'
 import Navbar from './assets/components/dashboard/navbar'
 
@@ -12,6 +14,7 @@ import TodoListPage from './assets/pages/todoList'
 import TodoFormPage from './assets/components/todo/todoFormPage'
 import PomodoroPage from './assets/pages/pomodoro'
 import ProductivityPage from './assets/pages/productivity'
+import AccountSettings from './assets/pages/accountSettings'
 
 const API_URL = 'http://localhost:3000'
 
@@ -24,6 +27,30 @@ export default function App() {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
 
+  // NOTIFIKASI AUTH
+  const [authNotice, setAuthNotice] = useState('')
+
+  const userName =
+    session?.user?.user_metadata?.full_name ||
+    session?.user?.user_metadata?.name ||
+    session?.user?.email?.split('@')[0] ||
+    'Pengguna'
+
+  // DETEKSI CALLBACK VERIFIKASI EMAIL
+  const [emailCallbackProcessing, setEmailCallbackProcessing] = useState(
+    () =>
+      new URLSearchParams(window.location.search).get('auth') ===
+      'email-confirmation'
+  )
+
+  // DETEKSI CALLBACK RESET PASSWORD
+  const [resetPasswordMode, setResetPasswordMode] = useState(
+    () =>
+      new URLSearchParams(window.location.search).get('auth') ===
+      'password-reset'
+  )
+
+  // GOOGLE CALENDAR
   const [calendarConnected, setCalendarConnected] = useState(false)
   const [calendarLoading, setCalendarLoading] = useState(false)
   const [calendarMessage, setCalendarMessage] = useState('')
@@ -122,20 +149,27 @@ export default function App() {
 
   // LOGOUT
   const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut()
+    try {
+      const { error } = await supabase.auth.signOut({
+        scope: 'local',
+      })
 
-    if (error) {
+      if (error) throw error
+
+      setSession(null)
+      setAuthView('login')
+      setActivePage('Dashboard')
+      setCalendarConnected(false)
+      setCalendarMessage('')
+      setCalendarLoading(false)
+      setTasks([])
+      setAuthNotice('')
+
+      console.log('LOGOUT BERHASIL')
+    } catch (error) {
+      console.error('LOGOUT ERROR:', error)
       alert(`Logout gagal: ${error.message}`)
-      return
     }
-
-    setSession(null)
-    setAuthView('login')
-    setActivePage('Dashboard')
-    setCalendarConnected(false)
-    setCalendarMessage('')
-    setCalendarLoading(false)
-    setTasks([])
   }
 
   // MEMANTAU SESSION SUPABASE
@@ -179,8 +213,77 @@ export default function App() {
     }
   }, [])
 
+  // MENANGANI CALLBACK VERIFIKASI EMAIL
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+
+    if (params.get('auth') !== 'email-confirmation') {
+      return
+    }
+
+    let active = true
+
+    const finishEmailConfirmation = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession()
+
+        if (error) throw error
+
+        if (!data.session) {
+          throw new Error('Session verifikasi tidak ditemukan.')
+        }
+
+        // Hapus session lokal agar pengguna harus login manual
+        const { error: signOutError } =
+          await supabase.auth.signOut({ scope: 'local' })
+
+        if (signOutError) {
+          throw signOutError
+        }
+
+        if (!active) return
+
+        setSession(null)
+        setAuthView('login')
+        setAuthNotice(
+          'Email berhasil diverifikasi! Silakan login menggunakan email dan password.'
+        )
+      } catch (error) {
+        console.error('EMAIL VERIFICATION CALLBACK ERROR:', error)
+
+        if (!active) return
+
+        setSession(null)
+        setAuthView('login')
+        setAuthNotice(
+          'Verifikasi gagal atau link sudah kedaluwarsa. Silakan periksa email dan coba kembali.'
+        )
+      } finally {
+        if (active) {
+          window.history.replaceState(
+            {},
+            '',
+            window.location.pathname
+          )
+
+          setEmailCallbackProcessing(false)
+          setLoading(false)
+        }
+      }
+    }
+
+    finishEmailConfirmation()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
   // SINKRONISASI USER DAN GOOGLE CALENDAR
   useEffect(() => {
+    // Jangan jalankan saat callback auth sedang diproses
+    if (emailCallbackProcessing || resetPasswordMode) return
+
     if (!session) {
       setCalendarConnected(false)
       setCalendarLoading(false)
@@ -233,7 +336,6 @@ export default function App() {
         if (cancelled) return
 
         setCalendarConnected(connected)
-
       } catch (error) {
         console.error('INITIALIZE USER ERROR:', error)
 
@@ -254,16 +356,38 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [session])
+  }, [session, emailCallbackProcessing, resetPasswordMode])
 
   // LOADING AWAL
-  if (loading) {
+  if (loading || emailCallbackProcessing) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#fff9fc]">
         <p className="text-gray-500">
           Memuat Pilah Rasa...
         </p>
       </div>
+    )
+  }
+
+  // HALAMAN RESET PASSWORD
+  if (resetPasswordMode) {
+    return (
+      <ResetPassword
+        onComplete={() => {
+          window.history.replaceState(
+            {},
+            '',
+            window.location.pathname
+          )
+
+          setResetPasswordMode(false)
+          setSession(null)
+          setAuthView('login')
+          setAuthNotice(
+            'Password berhasil diperbarui! Silakan login menggunakan password baru.'
+          )
+        }}
+      />
     )
   }
 
@@ -282,6 +406,7 @@ export default function App() {
       <LoginPage
         onLogin={handleGoogleLogin}
         onNavigateRegister={() => setAuthView('register')}
+        initialMessage={authNotice}
       />
     )
   }
@@ -289,7 +414,6 @@ export default function App() {
   // DASHBOARD SETELAH LOGIN
   return (
     <div className="min-h-screen bg-[#fff9fc]">
-
       <Sidebar
         activePage={activePage}
         setActivePage={setActivePage}
@@ -298,19 +422,20 @@ export default function App() {
       />
 
       <div className="min-h-screen min-w-0 overflow-x-hidden md:ml-[156px]">
-
         <Navbar
           onMenuClick={() => setSidebarOpen(true)}
           onLogout={handleLogout}
+          onOpenAccountSettings={() =>
+            setActivePage('Pengaturan Akun')
+          }
+          userName={userName}
         />
 
         {/* STATUS GOOGLE CALENDAR */}
         <div className="w-full min-w-0 px-4 sm:px-6 md:px-10 pt-4">
           <main className="page-content !pb-0">
             <div className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-
                 {calendarConnected ? (
                   <p className="text-sm font-medium text-green-600">
                     Google Calendar sudah terhubung
@@ -333,7 +458,6 @@ export default function App() {
                     </button>
                   </>
                 )}
-
               </div>
 
               {calendarMessage && (
@@ -341,7 +465,6 @@ export default function App() {
                   {calendarMessage}
                 </p>
               )}
-
             </div>
           </main>
         </div>
@@ -356,14 +479,13 @@ export default function App() {
               setActivePage('Tambah Tugas')
             }
           />
-
-              // App.jsx
-      ) : activePage === 'To-Do List' ? (
-        <TodoListPage
-          session={session}
-          onOpenAddForm={() => setActivePage('Tambah Tugas')}
-        />
-
+        ) : activePage === 'To-Do List' ? (
+          <TodoListPage
+            session={session}
+            onOpenAddForm={() =>
+              setActivePage('Tambah Tugas')
+            }
+          />
         ) : activePage === 'Tambah Tugas' ? (
           <main className="page-content">
             <TodoFormPage
@@ -377,17 +499,20 @@ export default function App() {
               }}
             />
           </main>
-
+        ) : activePage === 'Pengaturan Akun' ? (
+          <AccountSettings
+            session={session}
+            onBack={() =>
+              setActivePage('Dashboard')
+            }
+          />
         ) : activePage === 'Pomodoro' ? (
           <PomodoroPage tasks={tasks} />
-
         ) : activePage === 'Produktivitas' ? (
           <ProductivityPage />
-
         ) : (
           <main className="page-content">
             <div className="panel p-8">
-
               <p className="text-xs font-semibold uppercase tracking-[.18em] text-pink-400">
                 Pilahrasa
               </p>
@@ -402,15 +527,15 @@ export default function App() {
 
               <button
                 className="primary-button mt-6"
-                onClick={() => setActivePage('Dashboard')}
+                onClick={() =>
+                  setActivePage('Dashboard')
+                }
               >
                 Kembali ke Dashboard
               </button>
-
             </div>
           </main>
         )}
-
       </div>
     </div>
   )

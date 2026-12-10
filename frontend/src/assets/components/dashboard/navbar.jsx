@@ -1,6 +1,11 @@
-import { LogOut, Menu } from 'lucide-react'
+import { LogOut, Menu, UserRound } from 'lucide-react'
 
-export default function Navbar({ onMenuClick, onLogout }) {
+export default function Navbar({
+  onMenuClick,
+  onLogout,
+  onOpenAccountSettings,
+  userName,
+}) {
   return (
     <header className="topbar">
       <button
@@ -13,16 +18,26 @@ export default function Navbar({ onMenuClick, onLogout }) {
       </button>
 
       <div className="ml-auto flex items-center gap-4">
-        <div className="flex items-center gap-2.5">
-          <div className="h-[23px] w-[23px] rounded-full border border-[#f5dce9] bg-white" />
-          <span className="text-[10px] font-medium text-[#4a3b53]">Nadia</span>
-        </div>
+        <button
+          type="button"
+          onClick={onOpenAccountSettings}
+          className="flex items-center gap-2.5 rounded-lg px-2 py-1 transition-colors hover:bg-pink-50"
+          title="Pengaturan Akun"
+        >
+          <div className="flex h-[23px] w-[23px] items-center justify-center rounded-full border border-[#f5dce9] bg-white">
+            <UserRound size={14} className="text-[#76647f]" />
+          </div>
+
+          <span className="max-w-[120px] truncate text-[10px] font-medium text-[#4a3b53]">
+            {userName || 'Pengguna'}
+          </span>
+        </button>
 
         {onLogout && (
           <button
             type="button"
             onClick={onLogout}
-            className="flex items-center gap-1.5 text-[11px] font-semibold text-pink-500 hover:text-pink-700 transition-colors"
+            className="flex items-center gap-1.5 text-[11px] font-semibold text-pink-500 transition-colors hover:text-pink-700"
             title="Keluar"
             aria-label="Keluar"
           >
