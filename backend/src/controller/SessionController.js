@@ -193,6 +193,54 @@ export const startSession = async (req, res) => {
   }
 };
 
+<<<<<<< HEAD
+=======
+// Ambil sesi aktif (ended_at IS NULL) milik user
+export const getActiveSession = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const result = await pool.query(
+      `SELECT
+        s.id,
+        s.user_id,
+        s.task_id,
+        t.title AS task_title,
+        s.session_type,
+        s.duration_task,
+        s.started_at,
+        s.ended_at
+      FROM focus_sessions s
+      LEFT JOIN tasks t ON t.id = s.task_id
+      WHERE s.user_id = $1
+        AND s.ended_at IS NULL
+      ORDER BY s.started_at DESC
+      LIMIT 1`,
+      [userId]
+    );
+
+    if (result.rowCount === 0) {
+      return res.json({ active: false, data: null });
+    }
+
+    const session = result.rows[0];
+    return res.json({
+      active: true,
+      data: {
+        ...session,
+        break_plan: calculateSessionBreaks(session.duration_task),
+      },
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({
+      message: 'Gagal mengambil sesi aktif',
+      error: err.message,
+    });
+  }
+};
+
+>>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
 // Selesaikan atau batalkan sesi
 export const finishSession = async (req, res) => {
   try {

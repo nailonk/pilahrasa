@@ -1,11 +1,15 @@
 
 import { useState } from 'react'
-import { User, Lock, Mail, Eye, EyeOff } from 'lucide-react'
+import { User, Lock, Mail, Eye, EyeOff, ArrowLeft } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 
 export default function RegisterPage({
   onLogin,
   onNavigateLogin,
+<<<<<<< HEAD
+=======
+  onNavigateLanding,
+>>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
 }) {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -194,6 +198,7 @@ export default function RegisterPage({
       <div className="hidden lg:flex lg:w-1/2 flex-col justify-between bg-[#fff9fc] p-12 border-r border-[#f8eef3] relative overflow-hidden">
 
         <div>
+<<<<<<< HEAD
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0f5] border border-[#fce4ee]">
               <img
@@ -206,6 +211,32 @@ export default function RegisterPage({
             <span className="text-[17px] font-bold tracking-tight text-[#3b2d45]">
               pilahrasa
             </span>
+=======
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0f5] border border-[#fce4ee]">
+                <img
+                  src="/images/logo.png"
+                  alt="Logo"
+                  className="h-6 w-6 object-contain"
+                />
+              </div>
+
+              <span className="text-[17px] font-bold tracking-tight text-[#3b2d45]">
+                pilahrasa
+              </span>
+            </div>
+
+            {onNavigateLanding && (
+              <button
+                type="button"
+                onClick={onNavigateLanding}
+                className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#887b91] transition hover:text-[#3d3047]"
+              >
+                <ArrowLeft size={14} /> Kembali ke Beranda
+              </button>
+            )}
+>>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
           </div>
 
           <div className="mt-24 max-w-lg">
@@ -266,6 +297,19 @@ export default function RegisterPage({
 
         <div className="w-full max-w-[420px]">
 
+<<<<<<< HEAD
+=======
+          {onNavigateLanding && (
+            <button
+              type="button"
+              onClick={onNavigateLanding}
+              className="mb-6 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#887b91] transition hover:text-[#3d3047] lg:hidden"
+            >
+              <ArrowLeft size={14} /> Kembali ke Beranda
+            </button>
+          )}
+
+>>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
           <div className="mb-8">
             <h2 className="text-[26px] font-bold tracking-tight text-[#3d3047]">
               Buat Akun Baru

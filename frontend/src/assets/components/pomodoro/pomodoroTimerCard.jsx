@@ -8,6 +8,37 @@ const TABS = [
   { type: 'long_break', label: 'Istirahat Panjang' },
 ]
 
+<<<<<<< HEAD
+=======
+// Hitung posisi segmen & sisa detik segmen aktif berdasarkan elapsedSeconds sejak started_at
+function computePositionFromElapsed(timeline, elapsedSeconds) {
+  if (!timeline.length) {
+    return { segIndex: 0, segTimeLeft: 25 * 60, isFinishedAll: false }
+  }
+
+  let remainingElapsed = Math.max(0, Math.floor(elapsedSeconds))
+
+  for (let i = 0; i < timeline.length; i++) {
+    const segDurationSec = Math.max(0, Number(timeline[i].durationMinutes) || 0) * 60
+    if (remainingElapsed < segDurationSec) {
+      return {
+        segIndex: i,
+        segTimeLeft: segDurationSec - remainingElapsed,
+        isFinishedAll: false,
+      }
+    }
+    remainingElapsed -= segDurationSec
+  }
+
+  // Seluruh durasi timeline sudah terlewati
+  return {
+    segIndex: timeline.length - 1,
+    segTimeLeft: 0,
+    isFinishedAll: true,
+  }
+}
+
+>>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
 export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
   const timeline = task?.break_plan?.timeline ?? []
   const plan = task?.break_plan
@@ -26,6 +57,7 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
   const currentSeg = timeline[segIndex]
   const mode = currentSeg?.type ?? 'focus'
 
+<<<<<<< HEAD
   const cancelSession = useCallback(() => {
     const id = sessionIdRef.current
     sessionIdRef.current = null
@@ -47,6 +79,75 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
 
   // Batalkan sesi yang masih berjalan jika halaman ditinggalkan
   useEffect(() => () => cancelSession(), [cancelSession])
+=======
+  const cancelSession = useCallback(async () => {
+    const id = sessionIdRef.current
+    sessionIdRef.current = null
+    if (!id) return
+    try {
+      await apiFetch(`/session/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'cancelled' }),
+      })
+    } catch (err) {
+      console.error('CANCEL SESSION ERROR:', err)
+    }
+  }, [])
+
+  // Pulihkan sesi aktif dari backend saat tugas berubah atau komponen dimuat ulang
+  useEffect(() => {
+    let cancelled = false
+    const defaultSecs = (timeline[0]?.durationMinutes ?? 25) * 60
+
+    sessionIdRef.current = null
+    setSegIndex(0)
+    setIsRunning(false)
+    setTimeLeft(defaultSecs)
+
+    if (!taskId || !timeline.length) {
+      return () => {
+        cancelled = true
+      }
+    }
+
+    ;(async () => {
+      try {
+        const res = await apiFetch('/session/active')
+        if (cancelled) return
+
+        const activeSession = res?.active ? res.data : null
+
+        // Hanya pulihkan jika sesi aktif milik tugas yang sedang dipilih
+        if (activeSession && activeSession.task_id === taskId && !activeSession.ended_at) {
+          sessionIdRef.current = activeSession.id
+
+          const startedAtMs = new Date(activeSession.started_at).getTime()
+          const elapsedSec = Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000))
+          const pos = computePositionFromElapsed(timeline, elapsedSec)
+
+          setSegIndex(pos.segIndex)
+          setTimeLeft(pos.segTimeLeft)
+
+          if (!pos.isFinishedAll && pos.segTimeLeft > 0) {
+            endAtRef.current = Date.now() + pos.segTimeLeft * 1000
+            setIsRunning(true)
+          } else {
+            // Waktu sesi sudah habis saat user berada di halaman lain
+            setTimeLeft(0)
+            setIsRunning(true)
+          }
+        }
+      } catch (err) {
+        console.error('RESTORE ACTIVE SESSION ERROR:', err)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskId, totalMinutes])
+>>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
 
   // Timer berjalan (berbasis waktu nyata)
   useEffect(() => {
@@ -72,7 +173,11 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
           method: 'PATCH',
           body: JSON.stringify({ status: 'completed' }),
         })
+<<<<<<< HEAD
           .then(() => onSessionCompleted?.(taskId)) // muat ulang daftar tugas setelah status 'done'
+=======
+          .then(() => onSessionCompleted?.(taskId))
+>>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
           .catch((err) => {
             console.error('FINISH SESSION ERROR:', err)
             alert(err.message || 'Gagal menyelesaikan sesi')
@@ -87,12 +192,18 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
       setSegIndex(next)
       setTimeLeft(secs)
     } else {
+<<<<<<< HEAD
       // Semua selesai (termasuk istirahat panjang)
+=======
+>>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
       setIsRunning(false)
     }
   }, [isRunning, timeLeft, currentSeg, segIndex, timeline, taskId, onSessionCompleted])
 
+<<<<<<< HEAD
   // Saat fokus, tampilkan sisa total waktu fokus (bukan hanya potongan segmen)
+=======
+>>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
   const displaySeconds =
     mode === 'focus'
       ? timeLeft +
@@ -149,14 +260,22 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
     setIsRunning(true)
   }
 
+<<<<<<< HEAD
   const handleReset = () => {
     cancelSession()
+=======
+  const handleReset = async () => {
+    await cancelSession()
+>>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
     setIsRunning(false)
     setSegIndex(0)
     setTimeLeft((timeline[0]?.durationMinutes ?? 25) * 60)
   }
 
+<<<<<<< HEAD
   // Nilai untuk tiga input (diambil dari timeline yang benar-benar dijalankan)
+=======
+>>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
   const focusValue = plan?.sessionDurationMinutes ?? 25
   const shortValue = plan
     ? timeline.find((s) => s.type === 'short_break')?.durationMinutes ?? 0
@@ -165,7 +284,10 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
     ? timeline.find((s) => s.type === 'long_break')?.durationMinutes ?? 0
     : 15
 
+<<<<<<< HEAD
   // Rincian urutan sesi untuk ditampilkan ke pengguna
+=======
+>>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
   const shortBreakCount = timeline.filter((s) => s.type === 'short_break').length
   const focusBlockCount = timeline.filter((s) => s.type === 'focus').length
   const totalTimelineMinutes = timeline.reduce((sum, s) => sum + s.durationMinutes, 0)
@@ -262,7 +384,11 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
         </div>
       </div>
 
+<<<<<<< HEAD
       {/* Rincian Sesi: jelaskan ke pengguna kapan fokus dan istirahat terjadi */}
+=======
+      {/* Rincian Sesi */}
+>>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
       {timeline.length > 0 && (
         <div className="mt-6 rounded-2xl border border-[#f5d9e5] bg-[#fff7fa] p-4">
           <h3 className="text-[13px] font-semibold text-[#44364d]">Rincian Sesi</h3>
