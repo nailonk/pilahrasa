@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useState } from 'react'
+
+import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { apiFetch } from '../../lib/api'
+
 import TodoFilterBar from '../components/todo/todoFilterBar'
 import TodoItemCard from '../components/todo/todoItemCard'
 import TodoFormPage from '../components/todo/todoFormPage'
 
 function formatDeadlineDisplay(isoString) {
   if (!isoString) return '-'
+
   const date = new Date(isoString)
-  if (Number.isNaN(date.getTime())) return String(isoString)
+
+  if (Number.isNaN(date.getTime())) {
+    return String(isoString)
+  }
 
   const yyyy = date.getFullYear()
   const mm = String(date.getMonth() + 1).padStart(2, '0')
@@ -21,11 +27,12 @@ function formatDeadlineDisplay(isoString) {
 
 function mapDbTaskToUi(row) {
   const minutes = row.duration_minutes ?? row.duration_task ?? null
+
   return {
     id: row.id,
     title: row.title,
     description: row.description || '',
-    duration: minutes ? `${minutes} menit` : '-',
+    duration: minutes !== null ? `${minutes} menit` : '-',
     durationMinutes: minutes,
     deadline: formatDeadlineDisplay(row.deadline),
     rawDeadline: row.deadline || null,
@@ -35,48 +42,91 @@ function mapDbTaskToUi(row) {
   }
 }
 
-
-// Normalisasi payload dari form agar sesuai dengan yang dibaca backend:
-// duration_task (menit), deadline_date (YYYY-MM-DD), deadline_time (HH:mm)
+// Normalisasi payload dari form agar sesuai dengan backend
 function normalizeFormPayload(p) {
   // ----- Durasi -> menit -----
   let minutes = null
 
-  if (p.durationMinutes !== undefined && p.durationMinutes !== null && p.durationMinutes !== '') {
+  if (
+    p.durationMinutes !== undefined &&
+    p.durationMinutes !== null &&
+    p.durationMinutes !== ''
+  ) {
     minutes = Math.round(Number(p.durationMinutes))
   } else {
-    let amount = p.duration_task ?? p.duration ?? p.durasi
-    let unit = p.duration_unit ?? p.durationUnit ?? p.unit ?? p.satuan ?? p.duration_type
+    let amount =
+      p.duration_task ?? p.duration ?? p.durasi
+
+    let unit =
+      p.duration_unit ??
+      p.durationUnit ??
+      p.unit ??
+      p.satuan ??
+      p.duration_type
 
     if (typeof amount === 'string') {
-      if (!unit && /jam|hour/i.test(amount)) unit = 'jam'
+      if (!unit && /jam|hour/i.test(amount)) {
+        unit = 'jam'
+      }
+
       amount = amount.replace(/[^\d.]/g, '')
     }
 
     const num = Number(amount)
-    if (amount !== '' && amount !== null && amount !== undefined && !Number.isNaN(num)) {
-      const isHour = /^(jam|hour|hours)$/i.test(String(unit || '').trim())
+
+    if (
+      amount !== '' &&
+      amount !== null &&
+      amount !== undefined &&
+      !Number.isNaN(num)
+    ) {
+      const isHour = /^(jam|hour|hours)$/i.test(
+        String(unit || '').trim()
+      )
+
       minutes = Math.round(isHour ? num * 60 : num)
     }
   }
 
   // ----- Deadline -----
   let date =
-    p.deadline_date ?? p.deadlineDate ?? p.date ?? p.dueDate ?? p.tanggal ?? null
-  let time =
-    p.deadline_time ?? p.deadlineTime ?? p.time ?? p.dueTime ?? p.jam ?? null
+    p.deadline_date ??
+    p.deadlineDate ??
+    p.date ??
+    p.dueDate ??
+    p.tanggal ??
+    null
 
-  // Jika form mengirim satu string deadline, mis. "2026-12-10T22:11"
-  if ((!date || !time) && typeof p.deadline === 'string' && p.deadline) {
+  let time =
+    p.deadline_time ??
+    p.deadlineTime ??
+    p.time ??
+    p.dueTime ??
+    p.jam ??
+    null
+
+  // Jika form mengirim satu string deadline
+  if (
+    (!date || !time) &&
+    typeof p.deadline === 'string' &&
+    p.deadline
+  ) {
     const [d, t] = p.deadline.split(/[T ]/)
-    if (!date && /^\d{4}-\d{2}-\d{2}$/.test(d || '')) date = d
-    if (!time && t) time = t.slice(0, 5)
+
+    if (!date && /^\d{4}-\d{2}-\d{2}$/.test(d || '')) {
+      date = d
+    }
+
+    if (!time && t) {
+      time = t.slice(0, 5)
+    }
   }
 
-  // Cadangan: cari berdasarkan bentuk nilainya jika nama field tidak dikenali
+  // Cadangan: cari berdasarkan bentuk nilainya
   if (!date || !time) {
     for (const value of Object.values(p)) {
       if (typeof value !== 'string') continue
+
       const v = value.trim()
 
       if (!date) {
@@ -104,122 +154,156 @@ function normalizeFormPayload(p) {
   }
 }
 
-export default function TodoListPage() {
-  const [tasks, setTasks] = useState([])
-  const [isLoading, setIsLoading] = useState(true)
+export default function TodoListPage({
+  tasks = [],
+  setTasks,
+  onOpenAddForm,
+  isLoading = false,
+}) {
   const [errorMsg, setErrorMsg] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [activeTab, setActiveTab] = useState('Semua')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingTask, setEditingTask] = useState(null)
 
-  // user_id tidak perlu dikirim dari frontend:
-  // backend mengambilnya dari token Supabase (req.user.id).
-  const fetchTasks = useCallback(async () => {
-    try {
-      setIsLoading(true)
-      setErrorMsg('')
+  // FILTER DATA TUGAS
+  // Data utama tetap berasal dari App.jsx
+  const filteredTasks = tasks.filter((task) => {
+    const matchesSearch =
+      task.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      task.description?.toLowerCase().includes(searchQuery.toLowerCase())
 
-      const params = new URLSearchParams()
-      if (activeTab === 'Belum Selesai') params.set('status', 'pending')
-      if (activeTab === 'Selesai') params.set('status', 'completed')
-      if (searchQuery.trim()) params.set('search', searchQuery.trim())
+    const matchesTab =
+      activeTab === 'Semua' ||
+      (activeTab === 'Belum Selesai' && !task.completed) ||
+      (activeTab === 'Selesai' && task.completed)
 
-      const query = params.toString()
-      const json = await apiFetch(`/task${query ? `?${query}` : ''}`)
+    return matchesSearch && matchesTab
+  })
 
-      const mapped = Array.isArray(json.data) ? json.data.map(mapDbTaskToUi) : []
-      setTasks(mapped)
-    } catch (err) {
-      console.error(err)
-      setErrorMsg(err.message || 'Terjadi kesalahan saat mengambil tugas')
-    } finally {
-      setIsLoading(false)
-    }
-  }, [activeTab, searchQuery])
-
-  useEffect(() => {
-    fetchTasks()
-  }, [fetchTasks])
-
+  // TOGGLE STATUS TUGAS
   const handleToggleTask = async (id) => {
     const task = tasks.find((t) => t.id === id)
+
     if (!task) return
 
     const newStatus = task.completed ? 'pending' : 'completed'
 
-    // Update tampilan dulu, lalu sinkron ke backend
+    // Update tampilan terlebih dahulu
     setTasks((prev) =>
       prev.map((t) =>
-        t.id === id ? { ...t, completed: !t.completed, status: newStatus } : t
+        t.id === id
+          ? {
+              ...t,
+              completed: !t.completed,
+              status: newStatus,
+            }
+          : t
       )
     )
 
     try {
       await apiFetch(`/task/${id}/status`, {
         method: 'PATCH',
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({
+          status: newStatus,
+        }),
       })
     } catch (err) {
-      console.error(err)
-      // Kembalikan jika gagal
+      console.error('TOGGLE TASK ERROR:', err)
+
+      // Kembalikan data jika request gagal
       setTasks((prev) =>
         prev.map((t) =>
-          t.id === id ? { ...t, completed: task.completed, status: task.status } : t
+          t.id === id
+            ? {
+                ...t,
+                completed: task.completed,
+                status: task.status,
+              }
+            : t
         )
       )
+
       alert(err.message || 'Gagal memperbarui status tugas')
     }
   }
 
+  // HAPUS TUGAS
   const handleDeleteTask = async (id) => {
     if (!window.confirm('Hapus tugas ini?')) return
 
     try {
-      await apiFetch(`/task/${id}`, { method: 'DELETE' })
-      setTasks((prev) => prev.filter((task) => task.id !== id))
+      await apiFetch(`/task/${id}`, {
+        method: 'DELETE',
+      })
+
+      setTasks((prev) =>
+        prev.filter((task) => task.id !== id)
+      )
     } catch (err) {
-      console.error(err)
+      console.error('DELETE TASK ERROR:', err)
+
       alert(err.message || 'Gagal menghapus tugas')
     }
   }
 
+  // BUKA FORM TAMBAH
   const handleOpenAdd = () => {
     setEditingTask(null)
     setIsFormOpen(true)
   }
 
+  // BUKA FORM EDIT
   const handleOpenEdit = (task) => {
     setEditingTask(task)
     setIsFormOpen(true)
   }
 
-  // Dipanggil saat submit form tambah / edit tugas di TodoFormPage
+  // SIMPAN TUGAS BARU ATAU EDIT TUGAS
   const handleSaveTask = async (formPayload) => {
     try {
       console.log('FORM PAYLOAD:', formPayload)
+
       const bodyToSend = normalizeFormPayload(formPayload)
+
       console.log('BODY KE BACKEND:', bodyToSend)
 
       if (editingTask) {
-        const json = await apiFetch(`/task/${editingTask.id}`, {
-          method: 'PUT', // ganti ke 'PATCH' jika di router backend memakai PATCH
-          body: JSON.stringify(bodyToSend),
-        })
+        // UPDATE TUGAS
+        const json = await apiFetch(
+          `/task/${editingTask.id}`,
+          {
+            method: 'PUT',
+            body: JSON.stringify(bodyToSend),
+          }
+        )
+
         const updated = mapDbTaskToUi(json.data)
-        setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)))
+
+        setTasks((prev) =>
+          prev.map((task) =>
+            task.id === updated.id ? updated : task
+          )
+        )
       } else {
+        // TAMBAH TUGAS
         const json = await apiFetch('/task/tambah', {
           method: 'POST',
           body: JSON.stringify(bodyToSend),
         })
-        setTasks((prev) => [mapDbTaskToUi(json.data), ...prev])
+
+        const newTask = mapDbTaskToUi(json.data)
+
+        setTasks((prev) => [newTask, ...prev])
       }
 
       setIsFormOpen(false)
       setEditingTask(null)
+      setErrorMsg('')
     } catch (err) {
-      console.error(err)
+      console.error('SAVE TASK ERROR:', err)
+
       alert(err.message || 'Gagal menyimpan tugas')
     }
   }
@@ -239,12 +323,22 @@ export default function TodoListPage() {
         <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-[25px] font-bold tracking-tight text-[#3d3047]">To-Do List</h1>
-              <p className="text-[13px] text-[#887b91]">Atur dan kelola semua tugasmu.</p>
+              <h1 className="text-[25px] font-bold tracking-tight text-[#3d3047]">
+                To-Do List
+              </h1>
+
+              <p className="text-[13px] text-[#887b91]">
+                Atur dan kelola semua tugasmu.
+              </p>
             </div>
 
-            <button type="button" onClick={handleOpenAdd} className="primary-button">
-              <Plus size={15} /> Tambah Tugas
+            <button
+              type="button"
+              onClick={handleOpenAdd}
+              className="primary-button"
+            >
+              <Plus size={15} />
+              Tambah Tugas
             </button>
           </div>
 
@@ -266,8 +360,8 @@ export default function TodoListPage() {
               <div className="panel p-8 text-center text-[13px] text-[#887b91]">
                 Memuat daftar tugas...
               </div>
-            ) : tasks.length > 0 ? (
-              tasks.map((task) => (
+            ) : filteredTasks.length > 0 ? (
+              filteredTasks.map((task) => (
                 <TodoItemCard
                   key={task.id}
                   task={task}

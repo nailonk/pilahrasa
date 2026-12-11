@@ -1,3 +1,4 @@
+import 'dotenv/config';
 
 import {
   createOAuth2Client,
@@ -7,27 +8,51 @@ import {
 import { SignJWT, jwtVerify } from 'jose';
 import { google } from 'googleapis';
 import pool from '../config/db.js';
+
 import {
   createCipheriv,
   randomBytes,
 } from 'crypto';
 
+import {
+  testGoogleCalendarConnection,
+} from '../services/GoogleCalendarService.js';
+
+// ==========================================
+// SECURITY CONFIGURATION
+// ==========================================
+
+const stateSecretValue =
+  process.env.CALENDAR_STATE_SECRET || '';
+
+if (Buffer.byteLength(stateSecretValue, 'utf8') < 32) {
+  throw new Error(
+    'CALENDAR_STATE_SECRET wajib tersedia dan minimal 32 byte'
+  );
+}
+
 const stateSecret = new TextEncoder().encode(
-  process.env.CALENDAR_STATE_SECRET
+  stateSecretValue
 );
 
-const encryptionKey = Buffer.from(
-  process.env.CALENDAR_TOKEN_ENCRYPTION_KEY || '',
-  'hex'
-);
+const encryptionKeyHex =
+  process.env.CALENDAR_TOKEN_ENCRYPTION_KEY || '';
 
-if (encryptionKey.length !== 32) {
+if (!/^[0-9a-fA-F]{64}$/.test(encryptionKeyHex)) {
   throw new Error(
     'CALENDAR_TOKEN_ENCRYPTION_KEY harus berupa 64 karakter hex'
   );
 }
 
-// Mengenkripsi token menggunakan AES-256-GCM
+const encryptionKey = Buffer.from(
+  encryptionKeyHex,
+  'hex'
+);
+
+// ==========================================
+// TOKEN ENCRYPTION
+// ==========================================
+
 const encryptToken = (token) => {
   if (!token) return null;
 
@@ -53,7 +78,27 @@ const encryptToken = (token) => {
   ].join(':');
 };
 
-// Memulai koneksi Google Calendar
+// ==========================================
+// HELPER RESPONSE
+// ==========================================
+
+const getFrontendUrl = () => {
+  return (
+    process.env.FRONTEND_URL ||
+    'http://localhost:5173'
+  );
+};
+
+const redirectCalendar = (res, status) => {
+  return res.redirect(
+    `${getFrontendUrl()}/?calendar=${status}`
+  );
+};
+
+// ==========================================
+// CONNECT GOOGLE CALENDAR
+// ==========================================
+
 export const connectGoogleCalendar = async (req, res) => {
   try {
     const state = await new SignJWT({
@@ -73,7 +118,9 @@ export const connectGoogleCalendar = async (req, res) => {
       state,
     });
 
-    return res.json({ url: authUrl });
+    return res.status(200).json({
+      url: authUrl,
+    });
   } catch (error) {
     console.error(
       'Gagal membuat URL Google:',
@@ -86,53 +133,54 @@ export const connectGoogleCalendar = async (req, res) => {
   }
 };
 
-// Callback Google Calendar
+// ==========================================
+// GOOGLE CALENDAR CALLBACK
+// ==========================================
+
 export const googleCalendarCallback = async (req, res) => {
   try {
     const { code, state, error } = req.query;
 
-    const frontendUrl =
-      process.env.FRONTEND_URL || 'http://localhost:5173';
-
     if (error) {
-      return res.redirect(
-        `${frontendUrl}/?calendar=denied`
-      );
+      console.error('Google OAuth ditolak:', error);
+      return redirectCalendar(res, 'denied');
     }
 
-    if (!code || !state) {
-      return res.redirect(
-        `${frontendUrl}/?calendar=failed`
-      );
+    if (
+      !code ||
+      !state ||
+      typeof code !== 'string' ||
+      typeof state !== 'string'
+    ) {
+      return redirectCalendar(res, 'failed');
     }
 
-    // Verifikasi state
+    // 1. VERIFY STATE
     const { payload } = await jwtVerify(
       state,
       stateSecret,
       { algorithms: ['HS256'] }
     );
 
-    if (!payload.userId) {
-      return res.redirect(
-        `${frontendUrl}/?calendar=failed`
-      );
+    if (
+      typeof payload.userId !== 'string' ||
+      !payload.userId
+    ) {
+      return redirectCalendar(res, 'failed');
     }
 
-    // Tukarkan authorization code dengan token
+    // 2. EXCHANGE AUTHORIZATION CODE
     const oauth2Client = createOAuth2Client();
 
     const { tokens } = await oauth2Client.getToken(code);
 
     if (!tokens.access_token) {
-      return res.redirect(
-        `${frontendUrl}/?calendar=failed`
-      );
+      return redirectCalendar(res, 'failed');
     }
 
     oauth2Client.setCredentials(tokens);
 
-    // Ambil identitas Google
+    // 3. GET GOOGLE ACCOUNT INFORMATION
     const oauth2 = google.oauth2({
       auth: oauth2Client,
       version: 'v2',
@@ -141,13 +189,53 @@ export const googleCalendarCallback = async (req, res) => {
     const { data: googleUser } =
       await oauth2.userinfo.get();
 
-    if (!googleUser.id || !googleUser.email) {
-      return res.redirect(
-        `${frontendUrl}/?calendar=failed`
-      );
+    if (
+      !googleUser.id ||
+      !googleUser.email ||
+      googleUser.verified_email !== true
+    ) {
+      return redirectCalendar(res, 'failed');
     }
 
-    // Enkripsi token
+    // 4. CHECK EXISTING GOOGLE CONNECTION
+    const existingResult = await pool.query(
+      `SELECT
+        google_id,
+        google_refresh_token
+       FROM public.users
+       WHERE id = $1`,
+      [payload.userId]
+    );
+
+    if (existingResult.rowCount === 0) {
+      return redirectCalendar(res, 'failed');
+    }
+
+    const existingUser = existingResult.rows[0];
+
+    const isSameGoogleAccount =
+      existingUser.google_id === googleUser.id;
+
+    if (
+      !isSameGoogleAccount &&
+      !tokens.refresh_token
+    ) {
+      console.error(
+        'Refresh token tidak tersedia untuk akun Google baru'
+      );
+
+      return redirectCalendar(res, 'failed');
+    }
+
+    if (
+      isSameGoogleAccount &&
+      !tokens.refresh_token &&
+      !existingUser.google_refresh_token
+    ) {
+      return redirectCalendar(res, 'failed');
+    }
+
+    // 5. ENCRYPT TOKENS
     const encryptedAccessToken = encryptToken(
       tokens.access_token
     );
@@ -160,37 +248,46 @@ export const googleCalendarCallback = async (req, res) => {
       ? new Date(tokens.expiry_date)
       : null;
 
-    // Simpan token ke database
-    const result = await pool.query(
-      `UPDATE public.users
-       SET
-         google_id = $2,
-         email = $3,
-         username = $4,
-         google_access_token = $5,
-         google_refresh_token = COALESCE(
-           $6,
-           google_refresh_token
-         ),
-         google_token_expires_at = $7,
-         calendar_sync_enabled = TRUE
-       WHERE id = $1
-       RETURNING id`,
-      [
-        payload.userId,
-        googleUser.id,
-        googleUser.email,
-        googleUser.name || null,
-        encryptedAccessToken,
-        encryptedRefreshToken,
-        expiresAt,
-      ]
-    );
+    // 6. SAVE GOOGLE ACCOUNT INFORMATION
+   
+// 6. SAVE GOOGLE ACCOUNT INFORMATION
+const result = await pool.query(
+  `UPDATE public.users
+   SET
+     google_id = $2::varchar,
+     google_email = $3,
+     google_name = $4,
+     google_access_token = $5,
+
+     google_refresh_token = CASE
+       WHEN google_id IS DISTINCT FROM $2::varchar
+         THEN $6
+       ELSE COALESCE($6, google_refresh_token)
+     END,
+
+     google_token_expires_at = COALESCE(
+       $7,
+       google_token_expires_at
+     ),
+
+     calendar_sync_enabled = TRUE
+
+   WHERE id = $1
+
+   RETURNING id`,
+  [
+    payload.userId,
+    googleUser.id,
+    googleUser.email,
+    googleUser.name || null,
+    encryptedAccessToken,
+    encryptedRefreshToken,
+    expiresAt,
+  ]
+);
 
     if (result.rowCount === 0) {
-      return res.redirect(
-        `${frontendUrl}/?calendar=failed`
-      );
+      return redirectCalendar(res, 'failed');
     }
 
     console.log(
@@ -198,31 +295,32 @@ export const googleCalendarCallback = async (req, res) => {
       payload.userId
     );
 
-    return res.redirect(
-      `${frontendUrl}/?calendar=connected`
-    );
+    return redirectCalendar(res, 'connected');
 
   } catch (error) {
-    console.error('Callback Google Calendar gagal:', {
-      message: error.message,
-      code: error.code,
-      response: error.response?.data?.error,
-    });
-
-    const frontendUrl =
-      process.env.FRONTEND_URL || 'http://localhost:5173';
-
-    return res.redirect(
-      `${frontendUrl}/?calendar=failed`
+    console.error(
+      'Callback Google Calendar gagal:',
+      {
+        message: error.message,
+        code: error.code,
+        response: error.response?.data?.error,
+      }
     );
+
+    return redirectCalendar(res, 'failed');
   }
 };
 
-// Memeriksa status koneksi Google Calendar
+// ==========================================
+// GET CALENDAR CONNECTION STATUS
+// ==========================================
+
 export const getCalendarStatus = async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT calendar_sync_enabled
+      `SELECT
+        calendar_sync_enabled,
+        google_email
        FROM public.users
        WHERE id = $1`,
       [req.user.id]
@@ -234,9 +332,13 @@ export const getCalendarStatus = async (req, res) => {
       });
     }
 
+    const user = result.rows[0];
+
     return res.status(200).json({
-      connected:
-        result.rows[0].calendar_sync_enabled === true,
+      connected: user.calendar_sync_enabled === true,
+      googleEmail: user.calendar_sync_enabled
+        ? user.google_email
+        : null,
     });
 
   } catch (error) {
@@ -247,6 +349,33 @@ export const getCalendarStatus = async (req, res) => {
 
     return res.status(500).json({
       message: 'Gagal memeriksa status Google Calendar',
+    });
+  }
+};
+
+// ==========================================
+// TEST CALENDAR CONNECTION
+// ==========================================
+
+export const testCalendarConnection = async (req, res) => {
+  try {
+    const result = await testGoogleCalendarConnection(
+      req.user.id
+    );
+
+    return res.status(200).json({
+      message: 'Koneksi Google Calendar berhasil.',
+      ...result,
+    });
+
+  } catch (error) {
+    console.error(
+      'Google Calendar connection error:',
+      error.message
+    );
+
+    return res.status(500).json({
+      message: 'Gagal menghubungkan Google Calendar.',
     });
   }
 };

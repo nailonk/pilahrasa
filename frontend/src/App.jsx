@@ -1,6 +1,7 @@
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
+import { apiFetch } from './lib/api'
 
 import LoginPage from './assets/components/auth/loginPage'
 import RegisterPage from './assets/components/auth/registerPage'
@@ -18,12 +19,51 @@ import AccountSettings from './assets/pages/accountSettings'
 
 const API_URL = 'http://localhost:3000'
 
+// FORMAT DEADLINE DARI DATABASE
+const formatDeadlineDisplay = (isoString) => {
+  if (!isoString) return ''
+
+  const date = new Date(isoString)
+
+  if (Number.isNaN(date.getTime())) return ''
+
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hours = String(date.getHours()).padStart(2, '0')
+  const minutes = String(date.getMinutes()).padStart(2, '0')
+
+  return `${year}-${month}-${day}, ${hours}:${minutes}`
+}
+
+// KONVERSI DATA DATABASE KE FORMAT UI
+const mapDbTaskToUi = (row) => {
+  const minutes = row.duration_minutes ?? row.duration_task ?? null
+
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description || '',
+    duration: minutes !== null ? `${minutes} menit` : '-',
+    durationMinutes: minutes,
+    deadline: formatDeadlineDisplay(row.deadline),
+    rawDeadline: row.deadline || null,
+    priority: row.priority || 'Sedang',
+    completed: row.status === 'completed',
+    status: row.status || 'pending',
+  }
+}
+
 export default function App() {
   const [authView, setAuthView] = useState('login')
   const [activePage, setActivePage] = useState('Dashboard')
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
+  // DATA TASK
   const [tasks, setTasks] = useState([])
+  const [tasksLoading, setTasksLoading] = useState(false)
+
+  // SESSION
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
 
@@ -54,6 +94,35 @@ export default function App() {
   const [calendarConnected, setCalendarConnected] = useState(false)
   const [calendarLoading, setCalendarLoading] = useState(false)
   const [calendarMessage, setCalendarMessage] = useState('')
+
+  // MENGAMBIL DATA TUGAS DARI BACKEND
+  const fetchTasks = useCallback(async (shouldApply = () => true) => {
+    try {
+      setTasksLoading(true)
+
+      const result = await apiFetch('/task')
+
+      const taskData = Array.isArray(result?.data)
+        ? result.data
+        : []
+
+      // Terapkan hasil hanya jika session masih aktif
+      if (shouldApply()) {
+        setTasks(taskData.map(mapDbTaskToUi))
+      }
+
+      console.log('TASK BERHASIL DIMUAT:', taskData.length)
+
+      return taskData
+    } catch (error) {
+      console.error('FETCH TASK ERROR:', error)
+      throw error
+    } finally {
+      if (shouldApply()) {
+        setTasksLoading(false)
+      }
+    }
+  }, [])
 
   // SINKRONISASI USER KE BACKEND
   const syncUserToBackend = async (currentSession) => {
@@ -159,10 +228,15 @@ export default function App() {
       setSession(null)
       setAuthView('login')
       setActivePage('Dashboard')
+      setSidebarOpen(false)
+
       setCalendarConnected(false)
       setCalendarMessage('')
       setCalendarLoading(false)
+
       setTasks([])
+      setTasksLoading(false)
+
       setAuthNotice('')
 
       console.log('LOGOUT BERHASIL')
@@ -279,7 +353,7 @@ export default function App() {
     }
   }, [])
 
-  // SINKRONISASI USER DAN GOOGLE CALENDAR
+  // SINKRONISASI USER, TASK, DAN GOOGLE CALENDAR
   useEffect(() => {
     // Jangan jalankan saat callback auth sedang diproses
     if (emailCallbackProcessing || resetPasswordMode) return
@@ -288,10 +362,16 @@ export default function App() {
       setCalendarConnected(false)
       setCalendarLoading(false)
       setCalendarMessage('')
+
+      setTasks([])
+      setTasksLoading(false)
+
       return
     }
 
     let cancelled = false
+
+    const isCurrentSession = () => !cancelled
 
     const initializeUser = async () => {
       setCalendarLoading(true)
@@ -304,7 +384,20 @@ export default function App() {
 
         console.log('USER BERHASIL DISINKRONKAN')
 
-        // 2. Membaca hasil redirect Google Calendar
+        // 2. Ambil data tugas dari backend
+        try {
+          await fetchTasks(isCurrentSession)
+        } catch (taskError) {
+          console.error('FETCH TASK ERROR:', taskError)
+
+          if (!cancelled) {
+            setTasks([])
+          }
+        }
+
+        if (cancelled) return
+
+        // 3. Membaca hasil redirect Google Calendar
         const params = new URLSearchParams(window.location.search)
         const calendarResult = params.get('calendar')
 
@@ -330,7 +423,7 @@ export default function App() {
           )
         }
 
-        // 3. Periksa status Calendar
+        // 4. Periksa status Calendar
         const connected = await checkCalendarStatus(session)
 
         if (cancelled) return
@@ -356,7 +449,12 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [session, emailCallbackProcessing, resetPasswordMode])
+  }, [
+    session,
+    emailCallbackProcessing,
+    resetPasswordMode,
+    fetchTasks,
+  ])
 
   // LOADING AWAL
   if (loading || emailCallbackProcessing) {
@@ -472,19 +570,19 @@ export default function App() {
         {/* KONTEN HALAMAN */}
         {activePage === 'Dashboard' ? (
           <Dashboard
+            tasks={tasks}
             onNavigateToTodo={() =>
               setActivePage('To-Do List')
             }
             onOpenAddForm={() =>
-              setActivePage('Tambah Tugas')
+              setActivePage('To-Do List')
             }
           />
         ) : activePage === 'To-Do List' ? (
           <TodoListPage
-            session={session}
-            onOpenAddForm={() =>
-              setActivePage('Tambah Tugas')
-            }
+            tasks={tasks}
+            setTasks={setTasks}
+            isLoading={tasksLoading}
           />
         ) : activePage === 'Tambah Tugas' ? (
           <main className="page-content">

@@ -1,3 +1,4 @@
+
 import pool from '../config/db.js';
 
 export const startSession = async (req, res) => {
@@ -9,6 +10,8 @@ export const startSession = async (req, res) => {
         message: 'Identitas pengguna tidak lengkap',
       });
     }
+
+    console.log('AUTH SYNC DEBUG:', { id, email });
 
     const result = await pool.query(
       `INSERT INTO public.users (id, email, username)
@@ -30,16 +33,21 @@ export const startSession = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Gagal sinkronisasi pengguna:', error);
+    console.error('AUTH DATABASE ERROR:', {
+      code: error.code,
+      constraint: error.constraint,
+      detail: error.detail,
+      message: error.message,
+    });
 
     if (error.code === '23505') {
       return res.status(409).json({
-        message: 'Email sudah terdaftar dengan ID berbeda.',
+        message: 'Terjadi konflik data pengguna.',
       });
     }
 
     return res.status(500).json({
-      message: 'Gagal menyimpan data pengguna',
+      message: 'Gagal menyimpan data pengguna.',
     });
   }
 };
