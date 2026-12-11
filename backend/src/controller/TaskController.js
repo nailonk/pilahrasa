@@ -14,10 +14,6 @@ import {
   deleteGoogleCalendarEvent,
 } from '../services/GoogleCalendarService.js';
 
-// ==========================================
-// HELPER
-// ==========================================
-
 const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -51,10 +47,6 @@ const toMinutes = (duration, unit = 'menit') => {
   return Math.round(num);
 };
 
-// ==========================================
-// SYNC TASK HELPER
-// ==========================================
-
 const syncAndGetTask = async (userId, taskId) => {
   const syncResult = await syncTaskToGoogleCalendar(
     userId,
@@ -73,11 +65,6 @@ const syncAndGetTask = async (userId, taskId) => {
     syncResult,
   };
 };
-
-// ==========================================
-// ADD TASK
-// ==========================================
-
 
 export const addTask = async (req, res) => {
   try {
@@ -272,25 +259,10 @@ export const updateTaskStatus = async (req, res) => {
   try {
     const userId = req.user.id;
     const { id } = req.params;
+    const { status } = req.body;
 
-    if (!uuidRegex.test(id)) {
-      return res.status(400).json({
-        message: 'Format id tugas tidak valid',
-      });
-    }
-
-    const { error, value } = updateTaskStatusSchema.validate(
-      req.body,
-      {
-        abortEarly: true,
-        stripUnknown: true,
-      }
-    );
-
-    if (error) {
-      return res.status(400).json({
-        message: error.details[0].message,
-      });
+    if (!['pending', 'done'].includes(status)) {
+      return res.status(400).json({ message: "Status hanya boleh 'pending' atau 'done'" });
     }
 
     const result = await pool.query(
@@ -298,32 +270,17 @@ export const updateTaskStatus = async (req, res) => {
        SET status = $1, updated_at = NOW()
        WHERE id = $2 AND user_id = $3
        RETURNING *`,
-      [value.status, id, userId]
+      [status, id, userId]
     );
 
     if (result.rowCount === 0) {
-      return res.status(404).json({
-        message: 'Tugas tidak ditemukan',
-      });
+      return res.status(404).json({ message: 'Tugas tidak ditemukan' });
     }
 
-    const { task, syncResult } = await syncAndGetTask(
-      userId,
-      id
-    );
-
-    return res.json({
-      message: 'Status tugas berhasil diperbarui',
-      data: task,
-      calendarSync: syncResult,
-    });
+    return res.json({ message: 'Status tugas diperbarui', data: result.rows[0] });
   } catch (err) {
     console.error(err);
-
-    return res.status(500).json({
-      message: 'Gagal memperbarui status tugas',
-      error: err.message,
-    });
+    return res.status(500).json({ message: 'Gagal memperbarui status', error: err.message });
   }
 };
 

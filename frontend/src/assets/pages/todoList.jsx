@@ -187,7 +187,7 @@ export default function TodoListPage({
 
     if (!task) return
 
-    const newStatus = task.completed ? 'pending' : 'completed'
+    const newStatus = task.completed ? 'pending' : 'done'
 
     // Update tampilan terlebih dahulu
     setTasks((prev) =>

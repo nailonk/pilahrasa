@@ -1,8 +1,10 @@
-
 import pool from '../config/db.js';
 
+// Validasi UUID umum (semua versi)
 const uuidRegex =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const VALID_SESSION_TYPES = ['focus', 'break'];
 
 // Rumus penentuan short break & long break di backend
 export function calculateSessionBreaks(rawDurationMinutes) {
@@ -14,6 +16,7 @@ export function calculateSessionBreaks(rawDurationMinutes) {
       shortBreakMinutes: 0,
       shortBreakCount: 0,
       shortBreakTriggers: [],
+      totalShortBreakMinutes: 0,
       longBreakMinutes: 0,
       totalBreakMinutes: 0,
       timeline: [],
@@ -23,14 +26,16 @@ export function calculateSessionBreaks(rawDurationMinutes) {
   const shortBreakDuration = 5;
   const shortBreakTriggers = [];
 
-  if (duration >= 30) {
-    for (let minute = 30; minute < duration; minute += 30) {
-      shortBreakTriggers.push(minute);
-    }
+  // Short break hanya ada jika fokus masih berlanjut setelah menit ke-30
+  for (let minute = 30; minute < duration; minute += 30) {
+    shortBreakTriggers.push(minute);
   }
 
   const shortBreakCount = shortBreakTriggers.length;
   const totalShortBreakMinutes = shortBreakCount * shortBreakDuration;
+
+  // Jika tidak ada short break, durasinya 0
+  const shortBreakMinutes = shortBreakCount > 0 ? shortBreakDuration : 0;
 
   const longBreakMinutes = Math.min(
     30,
@@ -39,7 +44,7 @@ export function calculateSessionBreaks(rawDurationMinutes) {
 
   const timeline = [];
 
-  if (shortBreakTriggers.length === 0) {
+  if (shortBreakCount === 0) {
     timeline.push({
       type: 'focus',
       label: 'Waktu Fokus',
@@ -81,7 +86,7 @@ export function calculateSessionBreaks(rawDurationMinutes) {
 
   return {
     sessionDurationMinutes: duration,
-    shortBreakMinutes: shortBreakDuration,
+    shortBreakMinutes,
     shortBreakCount,
     shortBreakTriggers,
     totalShortBreakMinutes,
@@ -102,6 +107,12 @@ export const startSession = async (req, res) => {
       session_type = 'focus',
       break_duration,
     } = req.body;
+
+    if (!VALID_SESSION_TYPES.includes(session_type)) {
+      return res.status(400).json({
+        message: "session_type hanya boleh 'focus' atau 'break'",
+      });
+    }
 
     if (task_id && !uuidRegex.test(task_id)) {
       return res.status(400).json({
@@ -149,23 +160,21 @@ export const startSession = async (req, res) => {
       }
     }
 
+    // Tabel focus_sessions tidak punya kolom status
     const result = await pool.query(
       `INSERT INTO focus_sessions (
         user_id,
         task_id,
         session_type,
         duration_task,
-        status,
         started_at
       )
-      VALUES ($1, $2, $3, $4, 'running', NOW())
+      VALUES ($1, $2, $3, $4, NOW())
       RETURNING *`,
       [userId, task_id, session_type, Math.round(durationToUse)]
     );
 
-    const breakPlan = calculateSessionBreaks(
-      result.rows[0].duration_task
-    );
+    const breakPlan = calculateSessionBreaks(result.rows[0].duration_task);
 
     return res.status(201).json({
       message: 'Sesi dimulai',
@@ -192,9 +201,7 @@ export const finishSession = async (req, res) => {
     const { status = 'completed' } = req.body;
 
     if (!uuidRegex.test(id)) {
-      return res.status(400).json({
-        message: 'Format id sesi tidak valid',
-      });
+      return res.status(400).json({ message: 'Format id sesi tidak valid' });
     }
 
     if (!['completed', 'cancelled'].includes(status)) {
@@ -203,30 +210,53 @@ export const finishSession = async (req, res) => {
       });
     }
 
-    // Sesi hanya bisa diperbarui oleh pemiliknya
+    // Dibatalkan -> hapus barisnya
+    if (status === 'cancelled') {
+      const del = await pool.query(
+        `DELETE FROM focus_sessions
+         WHERE id = $1 AND user_id = $2
+         RETURNING *`,
+        [id, userId]
+      );
+
+      if (del.rowCount === 0) {
+        return res.status(404).json({ message: 'Sesi tidak ditemukan' });
+      }
+
+      return res.json({ message: 'Sesi dibatalkan', data: del.rows[0] });
+    }
+
+    // Selesai -> isi ended_at
     const result = await pool.query(
       `UPDATE focus_sessions
-       SET status = $1, ended_at = NOW()
-       WHERE id = $2 AND user_id = $3
+       SET ended_at = NOW()
+       WHERE id = $1 AND user_id = $2
        RETURNING *`,
-      [status, id, userId]
+      [id, userId]
     );
 
     if (result.rowCount === 0) {
-      return res.status(404).json({
-        message: 'Sesi tidak ditemukan',
-      });
+      return res.status(404).json({ message: 'Sesi tidak ditemukan' });
+    }
+
+    const session = result.rows[0];
+
+    // Sesi fokus selesai -> tugas otomatis jadi 'done'
+    if (session.session_type === 'focus' && session.task_id) {
+      await pool.query(
+        `UPDATE tasks
+         SET status = 'done', updated_at = NOW()
+         WHERE id = $1 AND user_id = $2`,
+        [session.task_id, userId]
+      );
     }
 
     return res.json({
-      message: status === 'completed'
-        ? 'Sesi selesai'
-        : 'Sesi dibatalkan',
-      data: result.rows[0],
+      message: 'Sesi selesai',
+      data: session,
     });
   } catch (err) {
     console.error(err);
-
     return res.status(500).json({
       message: 'Gagal memperbarui sesi',
       error: err.message,
@@ -240,10 +270,7 @@ export const getSessionHistory = async (req, res) => {
     const userId = req.user.id;
     const { limit = 10 } = req.query;
 
-    const safeLimit = Math.min(
-      Math.max(Number(limit) || 10, 1),
-      100
-    );
+    const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 100);
 
     const result = await pool.query(
       `SELECT
@@ -253,7 +280,6 @@ export const getSessionHistory = async (req, res) => {
         t.title AS task_title,
         s.session_type,
         s.duration_task,
-        s.status,
         s.started_at,
         s.ended_at
       FROM focus_sessions s
@@ -296,7 +322,6 @@ export const getTasksWithSessionAndBreaks = async (req, res) => {
         latest_session.id AS session_id,
         latest_session.duration_task AS session_duration_minutes,
         latest_session.session_type,
-        latest_session.status AS session_status,
         latest_session.started_at,
         latest_session.ended_at
       FROM tasks t
@@ -305,7 +330,6 @@ export const getTasksWithSessionAndBreaks = async (req, res) => {
           id,
           duration_task,
           session_type,
-          status,
           started_at,
           ended_at
         FROM focus_sessions fs
@@ -324,17 +348,11 @@ export const getTasksWithSessionAndBreaks = async (req, res) => {
 
     const enrichedTasks = result.rows.map((row) => {
       const activeDurationMinutes =
-        row.session_duration_minutes ??
-        row.task_duration_minutes ??
-        0;
+        row.session_duration_minutes ?? row.task_duration_minutes ?? 0;
 
-      const breakPlan = calculateSessionBreaks(
-        activeDurationMinutes
-      );
+      const breakPlan = calculateSessionBreaks(activeDurationMinutes);
 
-      const isDone =
-        row.status === 'done' ||
-        row.status === 'completed';
+      const isDone = row.status === 'done' || row.status === 'completed';
 
       const item = {
         ...row,

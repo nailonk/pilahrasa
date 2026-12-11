@@ -49,7 +49,7 @@ const mapDbTaskToUi = (row) => {
     deadline: formatDeadlineDisplay(row.deadline),
     rawDeadline: row.deadline || null,
     priority: row.priority || 'Sedang',
-    completed: row.status === 'completed',
+    completed: row.status === 'done',
     status: row.status || 'pending',
   }
 }
