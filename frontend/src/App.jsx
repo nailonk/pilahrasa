@@ -1,16 +1,9 @@
-<<<<<<< HEAD
 
-import { useCallback, useEffect, useState } from 'react'
-import { supabase } from './lib/supabase'
-import { apiFetch } from './lib/api'
-
-=======
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import { apiFetch } from './lib/api'
 
 import PomodoroLandingPage from './assets/pages/landingPage'
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
 import LoginPage from './assets/components/auth/loginPage'
 import RegisterPage from './assets/components/auth/registerPage'
 import ResetPassword from './assets/components/auth/resetPassword'
@@ -98,8 +91,6 @@ export default function App() {
       'password-reset'
   )
 
-<<<<<<< HEAD
-=======
   // TAMPILKAN LANDING PAGE SAAT BELUM LOGIN
   const [showLanding, setShowLanding] = useState(() => {
     const authParam = new URLSearchParams(window.location.search).get('auth')
@@ -109,7 +100,6 @@ export default function App() {
     )
   })
 
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
   // GOOGLE CALENDAR
   const [calendarConnected, setCalendarConnected] = useState(false)
   const [calendarLoading, setCalendarLoading] = useState(false)
@@ -247,10 +237,7 @@ export default function App() {
 
       setSession(null)
       setAuthView('login')
-<<<<<<< HEAD
-=======
       setShowLanding(true)
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
       setActivePage('Dashboard')
       setSidebarOpen(false)
 
@@ -342,10 +329,7 @@ export default function App() {
         if (!active) return
 
         setSession(null)
-<<<<<<< HEAD
-=======
         setShowLanding(false)
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
         setAuthView('login')
         setAuthNotice(
           'Email berhasil diverifikasi! Silakan login menggunakan email dan password.'
@@ -356,10 +340,7 @@ export default function App() {
         if (!active) return
 
         setSession(null)
-<<<<<<< HEAD
-=======
         setShowLanding(false)
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
         setAuthView('login')
         setAuthNotice(
           'Verifikasi gagal atau link sudah kedaluwarsa. Silakan periksa email dan coba kembali.'
@@ -512,10 +493,7 @@ export default function App() {
 
           setResetPasswordMode(false)
           setSession(null)
-<<<<<<< HEAD
-=======
           setShowLanding(false)
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
           setAuthView('login')
           setAuthNotice(
             'Password berhasil diperbarui! Silakan login menggunakan password baru.'
@@ -525,11 +503,8 @@ export default function App() {
     )
   }
 
-<<<<<<< HEAD
-  // LOGIN DAN REGISTER
-=======
+
   // LANDING PAGE, LOGIN DAN REGISTER
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
   if (!session) {
     if (showLanding) {
       return (
@@ -560,10 +535,7 @@ export default function App() {
       <LoginPage
         onLogin={handleGoogleLogin}
         onNavigateRegister={() => setAuthView('register')}
-<<<<<<< HEAD
-=======
         onNavigateLanding={() => setShowLanding(true)}
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
         initialMessage={authNotice}
       />
     )
@@ -697,8 +669,6 @@ export default function App() {
       </div>
     </div>
   )
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
+
+

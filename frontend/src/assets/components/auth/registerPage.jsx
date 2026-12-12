@@ -1,4 +1,3 @@
-
 import { useState } from 'react'
 import { User, Lock, Mail, Eye, EyeOff, ArrowLeft } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
@@ -6,10 +5,7 @@ import { supabase } from '../../../lib/supabase'
 export default function RegisterPage({
   onLogin,
   onNavigateLogin,
-<<<<<<< HEAD
-=======
   onNavigateLanding,
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
 }) {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -122,7 +118,6 @@ export default function RegisterPage({
 
       // Tampilkan halaman pemberitahuan verifikasi
       setVerificationSent(true)
-
     } catch (error) {
       console.error('REGISTER ERROR:', error)
       setErrorMsg(error.message || 'Terjadi kesalahan saat registrasi.')
@@ -152,7 +147,6 @@ export default function RegisterPage({
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#fff9fc] p-6">
         <div className="w-full max-w-md rounded-2xl border border-[#f5d9e5] bg-white p-8 text-center shadow-sm">
-
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#fff0f5]">
             <Mail size={30} className="text-[#d46b9a]" />
           </div>
@@ -185,7 +179,6 @@ export default function RegisterPage({
           <p className="mt-4 text-xs text-[#a99eb2]">
             Tidak menemukan email? Periksa folder Spam.
           </p>
-
         </div>
       </div>
     )
@@ -193,25 +186,9 @@ export default function RegisterPage({
 
   return (
     <div className="flex min-h-screen w-full bg-white">
-
       {/* SISI KIRI: BRANDING */}
       <div className="hidden lg:flex lg:w-1/2 flex-col justify-between bg-[#fff9fc] p-12 border-r border-[#f8eef3] relative overflow-hidden">
-
         <div>
-<<<<<<< HEAD
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0f5] border border-[#fce4ee]">
-              <img
-                src="/images/logo.png"
-                alt="Logo"
-                className="h-6 w-6 object-contain"
-              />
-            </div>
-
-            <span className="text-[17px] font-bold tracking-tight text-[#3b2d45]">
-              pilahrasa
-            </span>
-=======
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0f5] border border-[#fce4ee]">
@@ -236,7 +213,6 @@ export default function RegisterPage({
                 <ArrowLeft size={14} /> Kembali ke Beranda
               </button>
             )}
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
           </div>
 
           <div className="mt-24 max-w-lg">
@@ -250,7 +226,6 @@ export default function RegisterPage({
 
             {/* PREVIEW CARD */}
             <div className="mt-8 rounded-2xl border border-[#f5d9e5] bg-white p-5 shadow-[0_10px_30px_rgba(239,160,197,0.12)]">
-
               <div className="flex items-center justify-between mb-3">
                 <span className="text-[13px] font-bold text-[#3d3047]">
                   Ritme Mingguan
@@ -294,11 +269,7 @@ export default function RegisterPage({
 
       {/* SISI KANAN: FORM REGISTER */}
       <div className="flex w-full lg:w-1/2 items-center justify-center p-8 sm:p-12">
-
         <div className="w-full max-w-[420px]">
-
-<<<<<<< HEAD
-=======
           {onNavigateLanding && (
             <button
               type="button"
@@ -309,7 +280,6 @@ export default function RegisterPage({
             </button>
           )}
 
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
           <div className="mb-8">
             <h2 className="text-[26px] font-bold tracking-tight text-[#3d3047]">
               Buat Akun Baru
@@ -335,7 +305,6 @@ export default function RegisterPage({
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-
             {/* NAMA LENGKAP */}
             <div>
               <label className="mb-1.5 block text-[12px] font-semibold text-[#44364d]">
@@ -471,9 +440,11 @@ export default function RegisterPage({
                   }
                   className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]"
                 >
-                  {showConfirmPassword
-                    ? <EyeOff size={16} />
-                    : <Eye size={16} />}
+                  {showConfirmPassword ? (
+                    <EyeOff size={16} />
+                  ) : (
+                    <Eye size={16} />
+                  )}
                 </button>
               </div>
             </div>
@@ -510,7 +481,6 @@ export default function RegisterPage({
             >
               {loading ? 'Mendaftarkan...' : 'Daftar'}
             </button>
-
           </form>
 
           {/* PEMISAH */}
@@ -546,7 +516,6 @@ export default function RegisterPage({
           {/* NAVIGASI LOGIN */}
           <p className="mt-6 text-center text-[12px] text-[#887b91]">
             Sudah punya akun?{' '}
-
             <button
               type="button"
               onClick={onNavigateLogin}
@@ -555,7 +524,6 @@ export default function RegisterPage({
               Masuk
             </button>
           </p>
-
         </div>
       </div>
     </div>

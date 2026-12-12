@@ -193,8 +193,7 @@ export const startSession = async (req, res) => {
   }
 };
 
-<<<<<<< HEAD
-=======
+
 // Ambil sesi aktif (ended_at IS NULL) milik user
 export const getActiveSession = async (req, res) => {
   try {
@@ -240,7 +239,7 @@ export const getActiveSession = async (req, res) => {
   }
 };
 
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
+
 // Selesaikan atau batalkan sesi
 export const finishSession = async (req, res) => {
   try {

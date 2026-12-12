@@ -5,10 +5,7 @@ import { supabase } from '../../../lib/supabase'
 export default function LoginPage({
   onLogin,
   onNavigateRegister,
-<<<<<<< HEAD
-=======
   onNavigateLanding,
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
   initialMessage = '',
 }) {
   const [showPassword, setShowPassword] = useState(false)
@@ -125,20 +122,6 @@ export default function LoginPage({
       {/* SISI KIRI */}
       <div className="hidden lg:flex lg:w-1/2 flex-col justify-between bg-[#fff9fc] p-12 border-r border-[#f8eef3] relative overflow-hidden">
         <div>
-<<<<<<< HEAD
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0f5] border border-[#fce4ee]">
-              <img
-                src="/images/logo.png"
-                alt="Logo"
-                className="h-6 w-6 object-contain"
-              />
-            </div>
-
-            <span className="text-[17px] font-bold tracking-tight text-[#3b2d45]">
-              pilahrasa
-            </span>
-=======
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0f5] border border-[#fce4ee]">
@@ -163,7 +146,6 @@ export default function LoginPage({
                 <ArrowLeft size={14} /> Kembali ke Beranda
               </button>
             )}
->>>>>>> dd2a1ad (Upload perbaikan UI/UX Landing Page)
           </div>
 
           <div className="mt-24 max-w-lg">

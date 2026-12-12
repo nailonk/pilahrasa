@@ -1,14 +1,101 @@
+import { useEffect, useState } from 'react'
 import { Check, Clock, Calendar, Pencil, Trash2 } from 'lucide-react'
 
-const priorityBadgeStyle = {
-  'Sangat Mendesak': 'bg-[#fbe0ec] text-[#94516f]',
-  'Mendesak': 'bg-[#fbe0ec] text-[#94516f]',
-  'Sedang': 'bg-[#fbe0ec] text-[#94516f]', 
-  'Rendah': 'bg-[#eaf7ef] text-[#527b61]',
+const HOUR = 60 * 60 * 1000
+const DAY = 24 * HOUR
+
+// Gaya badge untuk tiap level urgensi (makin mendesak, makin "panas" warnanya)
+const urgencyStyle = {
+  Terlambat: 'bg-[#f9d3d3] text-[#9b1c1c]',
+  'Sangat Mendesak': 'bg-[#fbdcdc] text-[#b42318]',
+  Mendesak: 'bg-[#fde8d3] text-[#b45309]',
+  Sedang: 'bg-[#fdf3c8] text-[#8a6a05]',
+  Rendah: 'bg-[#eaf7ef] text-[#527b61]',
 }
 
-export default function TodoItemCard({ task, onToggle, onEdit, onDelete }) {
-  const badgeClass = priorityBadgeStyle[task.priority] || 'bg-[#f0e8fa] text-[#6d5a84]'
+// Teks sisa waktu, contoh: "2 hari lagi", "5 jam lagi", "Terlambat 3 hari"
+function formatRemaining(diffMs) {
+  const abs = Math.abs(diffMs)
+  let text
+
+  if (abs >= DAY) {
+    text = `${Math.floor(abs / DAY)} hari`
+  } else if (abs >= HOUR) {
+    text = `${Math.floor(abs / HOUR)} jam`
+  } else {
+    text = `${Math.max(1, Math.floor(abs / 60000))} menit`
+  }
+
+  return diffMs < 0 ? `Terlambat ${text}` : `${text} lagi`
+}
+
+// Ambil waktu deadline (ms). Utamakan rawDeadline (ISO dari database);
+// jika tidak ada, baca dari teks tampilan "YYYY-MM-DD, HH:MM" (waktu lokal).
+function getDeadlineMs(task) {
+  if (task.rawDeadline) {
+    const ms = new Date(task.rawDeadline).getTime()
+    if (!Number.isNaN(ms)) return ms
+  }
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[,\s]+(\d{2}):(\d{2}))?/.exec(
+    task.deadline || ''
+  )
+  if (!match) return null
+
+  const [, y, m, d, hh = '23', mm = '59'] = match
+  const ms = new Date(+y, +m - 1, +d, +hh, +mm).getTime()
+  return Number.isNaN(ms) ? null : ms
+}
+
+// Hitung urgensi dari deadline. Mengembalikan null jika tidak ada deadline valid.
+function getUrgency(task, now) {
+  const deadlineMs = getDeadlineMs(task)
+  if (deadlineMs === null) return null
+
+  const diff = deadlineMs - now
+
+  let label
+  if (diff < 0) label = 'Terlambat'
+  else if (diff <= DAY) label = 'Sangat Mendesak' // 24 jam terakhir
+  else if (diff <= 3 * DAY) label = 'Mendesak' // 1-3 hari
+  else if (diff <= 7 * DAY) label = 'Sedang' // 3-7 hari
+  else label = 'Rendah' // lebih dari 7 hari
+
+  return { label, remaining: formatRemaining(diff) }
+}
+
+// Data contoh, hanya dipakai jika komponen dirender tanpa prop `task` (misalnya di preview)
+const SAMPLE_TASK = {
+  id: 'contoh',
+  title: 'Contoh tugas',
+  description: 'Tampilan contoh saat komponen dibuka tanpa data.',
+  duration: '45 menit',
+  deadline: 'Besok',
+  rawDeadline: new Date(Date.now() + 20 * HOUR).toISOString(),
+  completed: false,
+}
+
+export default function TodoItemCard({
+  task = SAMPLE_TASK,
+  onToggle = () => {},
+  onEdit = () => {},
+  onDelete = () => {},
+}) {
+  // Perbarui tiap menit supaya badge ikut berubah saat halaman dibiarkan terbuka
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60 * 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const urgency = task.completed ? null : getUrgency(task, now)
+
+  // Tugas selesai: tampilkan "Selesai". Tanpa deadline: badge disembunyikan.
+  const badgeLabel = task.completed ? 'Selesai' : urgency?.label ?? null
+  const badgeClass = task.completed
+    ? 'bg-[#e6f4ea] text-[#137333]'
+    : urgencyStyle[badgeLabel] || 'bg-[#f0e8fa] text-[#6d5a84]'
 
   return (
     <div
@@ -35,9 +122,11 @@ export default function TodoItemCard({ task, onToggle, onEdit, onDelete }) {
             <h3 className="text-[14px] font-semibold text-[#44364d]">
               {task.title}
             </h3>
-            <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-medium ${badgeClass}`}>
-              {task.priority}
-            </span>
+            {badgeLabel && (
+              <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-medium ${badgeClass}`}>
+                {badgeLabel}
+              </span>
+            )}
           </div>
 
           <p className="mt-1 text-[12px] text-[#7a6c82]">
@@ -50,6 +139,11 @@ export default function TodoItemCard({ task, onToggle, onEdit, onDelete }) {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Calendar size={12} /> {task.deadline}
+              {urgency && (
+                <span className="font-medium text-[#776a80]">
+                  ({urgency.remaining})
+                </span>
+              )}
             </span>
           </div>
         </div>
