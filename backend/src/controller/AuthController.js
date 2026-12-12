@@ -3,51 +3,82 @@ import pool from '../config/db.js';
 
 export const startSession = async (req, res) => {
   try {
+    // Identitas berasal dari JWT Supabase yang sudah diverifikasi.
     const { id, email, fullName } = req.user;
 
     if (!id || !email) {
       return res.status(400).json({
-        message: 'Identitas pengguna tidak lengkap',
+        message: 'Identitas pengguna tidak lengkap.',
       });
     }
 
-    console.log('AUTH SYNC DEBUG:', { id, email });
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedName = fullName?.trim() || null;
 
+    console.log('AUTH SYNC:', {
+      id,
+      email: normalizedEmail,
+    });
+
+    // Ambil profil berdasarkan UUID Supabase Auth.
     const result = await pool.query(
-      `INSERT INTO public.users (id, email, username)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (id)
-       DO UPDATE SET
-         email = EXCLUDED.email,
-         username = COALESCE(
-           EXCLUDED.username,
-           public.users.username
-         )
+      `SELECT id, email, username
+       FROM public.users
+       WHERE id = $1
+       LIMIT 1`,
+      [id]
+    );
+
+    // Profil seharusnya sudah dibuat oleh database trigger.
+    if (result.rows.length === 0) {
+      console.error('AUTH PROFILE NOT FOUND:', {
+        id,
+        email: normalizedEmail,
+      });
+
+      return res.status(409).json({
+        message: 'Profil pengguna belum tersedia. Silakan coba login kembali.',
+      });
+    }
+
+    const user = result.rows[0];
+
+    // Pastikan email profil sesuai dengan identitas Auth.
+    if (user.email.trim().toLowerCase() !== normalizedEmail) {
+      console.warn('AUTH EMAIL MISMATCH:', {
+        id,
+        databaseEmail: user.email,
+        incomingEmail: normalizedEmail,
+      });
+
+      return res.status(409).json({
+        message: 'Email akun tidak sesuai dengan profil pengguna.',
+      });
+    }
+
+    // Perbarui nama jika metadata nama tersedia.
+    const updatedUser = await pool.query(
+      `UPDATE public.users
+       SET username = COALESCE($2, username)
+       WHERE id = $1
        RETURNING id, email, username`,
-      [id, email, fullName || null]
+      [id, normalizedName]
     );
 
     return res.status(200).json({
-      message: 'Data pengguna berhasil disinkronkan',
-      user: result.rows[0],
+      message: 'Pengguna berhasil disinkronkan.',
+      user: updatedUser.rows[0],
     });
 
   } catch (error) {
     console.error('AUTH DATABASE ERROR:', {
       code: error.code,
       constraint: error.constraint,
-      detail: error.detail,
       message: error.message,
     });
 
-    if (error.code === '23505') {
-      return res.status(409).json({
-        message: 'Terjadi konflik data pengguna.',
-      });
-    }
-
     return res.status(500).json({
-      message: 'Gagal menyimpan data pengguna.',
+      message: 'Gagal memproses profil pengguna.',
     });
   }
 };

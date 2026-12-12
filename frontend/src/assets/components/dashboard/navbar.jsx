@@ -1,10 +1,14 @@
-import { LogOut, Menu, UserRound } from 'lucide-react'
+
+import { LogOut, Menu, UserRound, CalendarDays } from 'lucide-react'
 
 export default function Navbar({
   onMenuClick,
   onLogout,
   onOpenAccountSettings,
   userName,
+  calendarConnected,
+  calendarLoading,
+  onConnectCalendar,
 }) {
   return (
     <header className="topbar">
@@ -17,7 +21,31 @@ export default function Navbar({
         <Menu size={20} />
       </button>
 
-      <div className="ml-auto flex items-center gap-4">
+      <div className="ml-auto flex items-center gap-3">
+        {/* REMINDER GOOGLE CALENDAR */}
+        {!calendarConnected && !calendarLoading && (
+          <button
+            type="button"
+            onClick={onConnectCalendar}
+            disabled={calendarLoading}
+            className="flex items-center gap-2 rounded-full border border-[#f3dce8] bg-[#fff7fb] px-3 py-2 text-[#a95785] transition hover:bg-[#fceaf4] disabled:opacity-50"
+            title="Hubungkan Google Calendar"
+          >
+            <CalendarDays size={16} />
+
+            <span className="hidden text-[11px] font-semibold sm:inline">
+              Kalender belum terhubung
+            </span>
+
+            <span className="text-[10px] font-bold sm:hidden">
+              Hubungkan
+            </span>
+
+            <span className="h-2 w-2 rounded-full bg-[#e9a0bd]" />
+          </button>
+        )}
+
+        {/* PENGATURAN AKUN */}
         <button
           type="button"
           onClick={onOpenAccountSettings}

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import {
@@ -7,9 +6,15 @@ import {
   Eye,
   EyeOff,
   CheckCircle,
+  CalendarDays,
 } from 'lucide-react'
 
-export default function AccountSettings({ session, onBack }) {
+export default function AccountSettings({
+  session,
+  onBack,
+  calendarConnected,
+  calendarLoading,
+}) {
   const [hasPassword, setHasPassword] = useState(null)
   const [checkingAccount, setCheckingAccount] = useState(true)
 
@@ -49,7 +54,6 @@ export default function AccountSettings({ session, onBack }) {
         const identities = user.identities || []
         const providers = user.app_metadata?.providers || []
 
-        // Penanda ini disimpan setelah password berhasil dibuat.
         const passwordExists =
           user.user_metadata?.has_password === true ||
           identities.some((identity) => identity.provider === 'email') ||
@@ -218,6 +222,43 @@ export default function AccountSettings({ session, onBack }) {
           <p className="mt-1 break-all text-sm font-semibold text-[#4a3b53]">
             {email}
           </p>
+        </div>
+
+        {/* STATUS GOOGLE CALENDAR */}
+        <div className="mb-6 rounded-xl border border-[#f5dce9] bg-[#fff9fc] p-4">
+          <div className="flex items-center gap-3">
+
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pink-100 text-pink-500">
+              <CalendarDays size={20} />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-[#4a3b53]">
+                Google Calendar
+              </p>
+
+              <p className="mt-1 text-xs text-[#887b91]">
+                {calendarLoading
+                  ? 'Sedang memeriksa koneksi kalender...'
+                  : calendarConnected
+                    ? 'Kalender berhasil terhubung dengan PilahRasa.'
+                    : 'Kalender belum terhubung dengan PilahRasa.'}
+              </p>
+            </div>
+
+            {!calendarLoading && (
+              <span
+                className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
+                  calendarConnected
+                    ? 'bg-green-100 text-green-700'
+                    : 'bg-gray-100 text-gray-500'
+                }`}
+              >
+                {calendarConnected ? 'Aktif' : 'Tidak aktif'}
+              </span>
+            )}
+
+          </div>
         </div>
 
         {/* STATUS PASSWORD */}

@@ -1,4 +1,3 @@
-
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { apiFetch } from '../../lib/api'
@@ -37,14 +36,14 @@ function mapDbTaskToUi(row) {
     deadline: formatDeadlineDisplay(row.deadline),
     rawDeadline: row.deadline || null,
     priority: row.priority || 'Sedang',
-    completed: row.status === 'completed',
+    completed: row.status === 'done' || row.status === 'completed',
     status: row.status || 'pending',
   }
 }
 
 // Normalisasi payload dari form agar sesuai dengan backend
 function normalizeFormPayload(p) {
-  // ----- Durasi -> menit -----
+  // Durasi -> menit
   let minutes = null
 
   if (
@@ -54,8 +53,7 @@ function normalizeFormPayload(p) {
   ) {
     minutes = Math.round(Number(p.durationMinutes))
   } else {
-    let amount =
-      p.duration_task ?? p.duration ?? p.durasi
+    let amount = p.duration_task ?? p.duration ?? p.durasi
 
     let unit =
       p.duration_unit ??
@@ -88,7 +86,7 @@ function normalizeFormPayload(p) {
     }
   }
 
-  // ----- Deadline -----
+  // Deadline
   let date =
     p.deadline_date ??
     p.deadlineDate ??
@@ -105,7 +103,6 @@ function normalizeFormPayload(p) {
     p.jam ??
     null
 
-  // Jika form mengirim satu string deadline
   if (
     (!date || !time) &&
     typeof p.deadline === 'string' &&
@@ -122,7 +119,7 @@ function normalizeFormPayload(p) {
     }
   }
 
-  // Cadangan: cari berdasarkan bentuk nilainya
+  // Cadangan pencarian tanggal dan waktu
   if (!date || !time) {
     for (const value of Object.values(p)) {
       if (typeof value !== 'string') continue
@@ -157,7 +154,7 @@ function normalizeFormPayload(p) {
 export default function TodoListPage({
   tasks = [],
   setTasks,
-  onOpenAddForm,
+  onTaskCreatedWithDeadline,
   isLoading = false,
 }) {
   const [errorMsg, setErrorMsg] = useState('')
@@ -166,8 +163,7 @@ export default function TodoListPage({
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingTask, setEditingTask] = useState(null)
 
-  // FILTER DATA TUGAS
-  // Data utama tetap berasal dari App.jsx
+  // Filter data tugas
   const filteredTasks = tasks.filter((task) => {
     const matchesSearch =
       task.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -181,7 +177,7 @@ export default function TodoListPage({
     return matchesSearch && matchesTab
   })
 
-  // TOGGLE STATUS TUGAS
+  // Toggle status tugas
   const handleToggleTask = async (id) => {
     const task = tasks.find((t) => t.id === id)
 
@@ -189,7 +185,6 @@ export default function TodoListPage({
 
     const newStatus = task.completed ? 'pending' : 'done'
 
-    // Update tampilan terlebih dahulu
     setTasks((prev) =>
       prev.map((t) =>
         t.id === id
@@ -212,7 +207,6 @@ export default function TodoListPage({
     } catch (err) {
       console.error('TOGGLE TASK ERROR:', err)
 
-      // Kembalikan data jika request gagal
       setTasks((prev) =>
         prev.map((t) =>
           t.id === id
@@ -229,7 +223,7 @@ export default function TodoListPage({
     }
   }
 
-  // HAPUS TUGAS
+  // Hapus tugas
   const handleDeleteTask = async (id) => {
     if (!window.confirm('Hapus tugas ini?')) return
 
@@ -243,26 +237,29 @@ export default function TodoListPage({
       )
     } catch (err) {
       console.error('DELETE TASK ERROR:', err)
-
       alert(err.message || 'Gagal menghapus tugas')
     }
   }
 
-  // BUKA FORM TAMBAH
+  // Buka form tambah
   const handleOpenAdd = () => {
     setEditingTask(null)
+    setErrorMsg('')
     setIsFormOpen(true)
   }
 
-  // BUKA FORM EDIT
+  // Buka form edit
   const handleOpenEdit = (task) => {
     setEditingTask(task)
+    setErrorMsg('')
     setIsFormOpen(true)
   }
 
-  // SIMPAN TUGAS BARU ATAU EDIT TUGAS
+  // Simpan tugas baru atau edit tugas
   const handleSaveTask = async (formPayload) => {
     try {
+      setErrorMsg('')
+
       console.log('FORM PAYLOAD:', formPayload)
 
       const bodyToSend = normalizeFormPayload(formPayload)
@@ -270,24 +267,21 @@ export default function TodoListPage({
       console.log('BODY KE BACKEND:', bodyToSend)
 
       if (editingTask) {
-        // UPDATE TUGAS
-        const json = await apiFetch(
-          `/task/${editingTask.id}`,
-          {
-            method: 'PUT',
-            body: JSON.stringify(bodyToSend),
-          }
-        )
+        // Update tugas
+        const json = await apiFetch(`/task/${editingTask.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(bodyToSend),
+        })
 
-        const updated = mapDbTaskToUi(json.data)
+        const updatedTask = mapDbTaskToUi(json.data)
 
         setTasks((prev) =>
           prev.map((task) =>
-            task.id === updated.id ? updated : task
+            task.id === updatedTask.id ? updatedTask : task
           )
         )
       } else {
-        // TAMBAH TUGAS
+        // Tambah tugas
         const json = await apiFetch('/task/tambah', {
           method: 'POST',
           body: JSON.stringify(bodyToSend),
@@ -296,6 +290,11 @@ export default function TodoListPage({
         const newTask = mapDbTaskToUi(json.data)
 
         setTasks((prev) => [newTask, ...prev])
+
+        // Tawarkan koneksi Calendar jika tugas memiliki deadline
+        if (bodyToSend.deadline_date) {
+          onTaskCreatedWithDeadline?.()
+        }
       }
 
       setIsFormOpen(false)
@@ -304,7 +303,7 @@ export default function TodoListPage({
     } catch (err) {
       console.error('SAVE TASK ERROR:', err)
 
-      alert(err.message || 'Gagal menyimpan tugas')
+      setErrorMsg(err.message || 'Gagal menyimpan tugas')
     }
   }
 

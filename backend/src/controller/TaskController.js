@@ -255,6 +255,7 @@ export const getTasks = async (req, res) => {
 // UPDATE TASK STATUS
 // ==========================================
 
+
 export const updateTaskStatus = async (req, res) => {
   try {
     const userId = req.user.id;
@@ -262,7 +263,9 @@ export const updateTaskStatus = async (req, res) => {
     const { status } = req.body;
 
     if (!['pending', 'done'].includes(status)) {
-      return res.status(400).json({ message: "Status hanya boleh 'pending' atau 'done'" });
+      return res.status(400).json({
+        message: "Status hanya boleh 'pending' atau 'done'",
+      });
     }
 
     const result = await pool.query(
@@ -274,15 +277,31 @@ export const updateTaskStatus = async (req, res) => {
     );
 
     if (result.rowCount === 0) {
-      return res.status(404).json({ message: 'Tugas tidak ditemukan' });
+      return res.status(404).json({
+        message: 'Tugas tidak ditemukan',
+      });
     }
 
-    return res.json({ message: 'Status tugas diperbarui', data: result.rows[0] });
+    const { task, syncResult } = await syncAndGetTask(
+      userId,
+      id
+    );
+
+    return res.json({
+      message: 'Status tugas diperbarui',
+      data: task,
+      calendarSync: syncResult,
+    });
   } catch (err) {
-    console.error(err);
-    return res.status(500).json({ message: 'Gagal memperbarui status', error: err.message });
+    console.error('UPDATE TASK STATUS ERROR:', err);
+
+    return res.status(500).json({
+      message: 'Gagal memperbarui status',
+      error: err.message,
+    });
   }
 };
+
 
 // ==========================================
 // UPDATE TASK

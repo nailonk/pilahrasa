@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import { apiFetch } from './lib/api'
+import { CalendarDays } from 'lucide-react'
 
 import PomodoroLandingPage from './assets/pages/landingPage'
 import LoginPage from './assets/components/auth/loginPage'
@@ -71,6 +72,8 @@ export default function App() {
   // NOTIFIKASI AUTH
   const [authNotice, setAuthNotice] = useState('')
 
+  const [showCalendarPrompt, setShowCalendarPrompt] = useState(false)
+
   const userName =
     session?.user?.user_metadata?.full_name ||
     session?.user?.user_metadata?.name ||
@@ -103,7 +106,15 @@ export default function App() {
   // GOOGLE CALENDAR
   const [calendarConnected, setCalendarConnected] = useState(false)
   const [calendarLoading, setCalendarLoading] = useState(false)
-  const [calendarMessage, setCalendarMessage] = useState('')
+  const [calendarToast, setCalendarToast] = useState(null)
+
+  // NOTIFIKASI GOOGLE CALENDAR HILANG OTOMATIS
+  useEffect(() => {
+    if (!calendarToast) return
+
+    const timer = setTimeout(() => setCalendarToast(null), 4500)
+    return () => clearTimeout(timer)
+  }, [calendarToast])
 
   // MENGAMBIL DATA TUGAS DARI BACKEND
   const fetchTasks = useCallback(async (shouldApply = () => true) => {
@@ -181,7 +192,7 @@ export default function App() {
 
     try {
       setCalendarLoading(true)
-      setCalendarMessage('')
+      setCalendarToast(null)
 
       const response = await fetch(
         `${API_URL}/calendar/google/connect`,
@@ -204,10 +215,29 @@ export default function App() {
       window.location.href = result.url
     } catch (error) {
       console.error('CALENDAR CONNECT ERROR:', error)
-      setCalendarMessage(error.message)
+      setCalendarToast({
+        type: 'error',
+        title: 'Gagal menghubungkan Google Calendar',
+        message: error.message,
+      })
       setCalendarLoading(false)
     }
   }
+  const handleTaskCreatedWithDeadline = () => {
+  if (!session?.user?.id || calendarConnected || calendarLoading) {
+    return
+  }
+
+  const promptKey = `pilahrasa_calendar_prompt_${session.user.id}`
+
+  // Jangan tampilkan prompt berulang kali
+  if (localStorage.getItem(promptKey)) {
+    return
+  }
+
+  localStorage.setItem(promptKey, 'shown')
+  setShowCalendarPrompt(true)
+}
 
   // LOGIN GOOGLE
   const handleGoogleLogin = async () => {
@@ -242,7 +272,7 @@ export default function App() {
       setSidebarOpen(false)
 
       setCalendarConnected(false)
-      setCalendarMessage('')
+      setCalendarToast(null)
       setCalendarLoading(false)
 
       setTasks([])
@@ -374,7 +404,7 @@ export default function App() {
     if (!session) {
       setCalendarConnected(false)
       setCalendarLoading(false)
-      setCalendarMessage('')
+      setCalendarToast(null)
 
       setTasks([])
       setTasksLoading(false)
@@ -416,23 +446,32 @@ export default function App() {
 
         if (calendarResult) {
           if (calendarResult === 'connected') {
-            setCalendarMessage(
-              'Google Calendar berhasil terhubung!'
-            )
+            setCalendarToast({
+              type: 'success',
+              title: 'Google Calendar berhasil terhubung!',
+              message: 'Kalender kamu sekarang sudah terintegrasi dengan PilahRasa.',
+            })
           } else if (calendarResult === 'denied') {
-            setCalendarMessage(
-              'Izin Google Calendar belum diberikan.'
-            )
+            setCalendarToast({
+              type: 'warning',
+              title: 'Izin Google Calendar ditolak',
+              message: 'Kamu belum memberikan izin untuk menghubungkan kalender.',
+            })
           } else {
-            setCalendarMessage(
-              'Koneksi Google Calendar gagal.'
-            )
+            setCalendarToast({
+              type: 'error',
+              title: 'Koneksi Google Calendar gagal',
+              message: 'Silakan coba hubungkan kembali Google Calendar.',
+            })
           }
 
+          // Hapus parameter callback agar notifikasi tidak muncul lagi saat refresh
+          const callbackUrl = new URL(window.location.href)
+          callbackUrl.searchParams.delete('calendar')
           window.history.replaceState(
             {},
             '',
-            window.location.pathname
+            `${callbackUrl.pathname}${callbackUrl.search}${callbackUrl.hash}`
           )
         }
 
@@ -446,9 +485,11 @@ export default function App() {
         console.error('INITIALIZE USER ERROR:', error)
 
         if (!cancelled) {
-          setCalendarMessage(
-            `Gagal memuat data: ${error.message}`
-          )
+          setCalendarToast({
+            type: 'error',
+            title: 'Gagal memuat data',
+            message: error.message,
+          })
         }
       } finally {
         if (!cancelled) {
@@ -544,6 +585,46 @@ export default function App() {
   // DASHBOARD SETELAH LOGIN
   return (
     <div className="min-h-screen bg-[#fff9fc]">
+      {showCalendarPrompt && !calendarConnected && (
+  <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4">
+    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fceaf4]">
+        <CalendarDays size={27} className="text-[#bd6b99]" />
+      </div>
+
+      <h2 className="text-xl font-bold text-[#3d3047]">
+        Sinkronkan tugasmu dengan Google Calendar
+      </h2>
+
+      <p className="mt-2 text-sm leading-relaxed text-[#887b91]">
+        Kamu baru saja menambahkan tugas dengan deadline.
+        Hubungkan Google Calendar agar jadwal tugasmu dapat
+        tersinkronisasi secara otomatis.
+      </p>
+
+      <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+        <button
+          type="button"
+          onClick={() => {
+            setShowCalendarPrompt(false)
+            handleConnectCalendar()
+          }}
+          className="primary-button flex-1 justify-center"
+        >
+          Hubungkan sekarang
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowCalendarPrompt(false)}
+          className="rounded-xl border border-[#eadde8] px-4 py-2.5 text-sm font-semibold text-[#887b91] transition hover:bg-[#fff8fc]"
+        >
+          Nanti saja
+        </button>
+      </div>
+    </div>
+  </div>
+)}
       <Sidebar
         activePage={activePage}
         setActivePage={setActivePage}
@@ -552,52 +633,19 @@ export default function App() {
       />
 
       <div className="min-h-screen min-w-0 overflow-x-hidden md:ml-[156px]">
-        <Navbar
-          onMenuClick={() => setSidebarOpen(true)}
-          onLogout={handleLogout}
-          onOpenAccountSettings={() =>
-            setActivePage('Pengaturan Akun')
-          }
-          userName={userName}
-        />
+  <Navbar
+    onMenuClick={() => setSidebarOpen(true)}
+    onLogout={handleLogout}
+    onOpenAccountSettings={() =>
+      setActivePage('Pengaturan Akun')
+    }
+    userName={userName}
+    calendarConnected={calendarConnected}
+    calendarLoading={calendarLoading}
+    onConnectCalendar={handleConnectCalendar}
+  />
 
-        {/* STATUS GOOGLE CALENDAR */}
-        <div className="w-full min-w-0 px-4 sm:px-6 md:px-10 pt-4">
-          <main className="page-content !pb-0">
-            <div className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                {calendarConnected ? (
-                  <p className="text-sm font-medium text-green-600">
-                    Google Calendar sudah terhubung
-                  </p>
-                ) : (
-                  <>
-                    <p className="text-sm text-gray-600">
-                      Google Calendar belum terhubung.
-                    </p>
-
-                    <button
-                      type="button"
-                      onClick={handleConnectCalendar}
-                      disabled={calendarLoading}
-                      className="text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline disabled:opacity-50"
-                    >
-                      {calendarLoading
-                        ? 'Memproses...'
-                        : 'Hubungkan Google Calendar'}
-                    </button>
-                  </>
-                )}
-              </div>
-
-              {calendarMessage && (
-                <p className="text-xs sm:text-sm text-gray-500">
-                  {calendarMessage}
-                </p>
-              )}
-            </div>
-          </main>
-        </div>
+       
 
         {/* KONTEN HALAMAN */}
         {activePage === 'Dashboard' ? (
@@ -611,11 +659,12 @@ export default function App() {
             }
           />
         ) : activePage === 'To-Do List' ? (
-          <TodoListPage
-            tasks={tasks}
-            setTasks={setTasks}
-            isLoading={tasksLoading}
-          />
+         <TodoListPage
+  tasks={tasks}
+  setTasks={setTasks}
+  isLoading={tasksLoading}
+  onTaskCreatedWithDeadline={handleTaskCreatedWithDeadline}
+/>
         ) : activePage === 'Tambah Tugas' ? (
           <main className="page-content">
             <TodoFormPage
@@ -632,6 +681,8 @@ export default function App() {
         ) : activePage === 'Pengaturan Akun' ? (
           <AccountSettings
             session={session}
+            calendarConnected={calendarConnected}
+            calendarLoading={calendarLoading}
             onBack={() =>
               setActivePage('Dashboard')
             }
@@ -670,5 +721,3 @@ export default function App() {
     </div>
   )
 }
-
-

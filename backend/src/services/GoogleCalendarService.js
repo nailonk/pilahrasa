@@ -9,10 +9,6 @@ import { google } from 'googleapis';
 import pool from '../config/db.js';
 import { createOAuth2Client } from '../config/google.js';
 
-// ==========================================
-// ENCRYPTION CONFIG
-// ==========================================
-
 const encryptionKey = Buffer.from(
   process.env.CALENDAR_TOKEN_ENCRYPTION_KEY || '',
   'hex'
@@ -23,10 +19,6 @@ if (encryptionKey.length !== 32) {
     'CALENDAR_TOKEN_ENCRYPTION_KEY harus berupa 64 karakter hex.'
   );
 }
-
-// ==========================================
-// DECRYPT TOKEN
-// ==========================================
 
 const decryptToken = (encryptedToken) => {
   if (!encryptedToken) return null;
@@ -66,10 +58,6 @@ const decryptToken = (encryptedToken) => {
   return decrypted.toString('utf8');
 };
 
-// ==========================================
-// ENCRYPT TOKEN
-// ==========================================
-
 const encryptToken = (token) => {
   if (!token) return null;
 
@@ -94,10 +82,6 @@ const encryptToken = (token) => {
     encrypted.toString('hex'),
   ].join(':');
 };
-
-// ==========================================
-// GET GOOGLE CALENDAR CLIENT
-// ==========================================
 
 export const getGoogleCalendarClient = async (userId) => {
   const result = await pool.query(
@@ -143,7 +127,6 @@ export const getGoogleCalendarClient = async (userId) => {
       : undefined,
   });
 
-  // Simpan token terbaru ketika Google memperbaruinya.
   auth.on('tokens', async (tokens) => {
     try {
       const encryptedAccessToken = tokens.access_token
@@ -186,10 +169,6 @@ export const getGoogleCalendarClient = async (userId) => {
   });
 };
 
-// ==========================================
-// TEST GOOGLE CALENDAR CONNECTION
-// ==========================================
-
 export const testGoogleCalendarConnection = async (userId) => {
   const calendar = await getGoogleCalendarClient(userId);
 
@@ -203,10 +182,6 @@ export const testGoogleCalendarConnection = async (userId) => {
     eventCount: response.data.items?.length || 0,
   };
 };
-
-// ==========================================
-// CALENDAR SYNC HELPER
-// ==========================================
 
 const updateSyncStatus = async (
   taskId,
@@ -231,10 +206,6 @@ const updateSyncStatus = async (
   );
 };
 
-// ==========================================
-// BUILD GOOGLE CALENDAR EVENT
-// ==========================================
-
 const buildCalendarEvent = (task) => {
   if (!task.deadline) {
     return null;
@@ -246,8 +217,6 @@ const buildCalendarEvent = (task) => {
     throw new Error('Deadline task tidak valid.');
   }
 
-  // duration_task menggunakan satuan menit.
-  // Jika durasi belum diisi, gunakan 30 menit.
   const duration = Number(task.duration_task) > 0
     ? Number(task.duration_task)
     : 30;
@@ -256,7 +225,7 @@ const buildCalendarEvent = (task) => {
     endDate.getTime() - duration * 60 * 1000
   );
 
-  const completed = task.status === 'completed';
+  const completed = task.status === 'done';
 
   const title = completed
     ? `[SELESAI] ${task.title}`
@@ -283,16 +252,11 @@ const buildCalendarEvent = (task) => {
   };
 };
 
-// ==========================================
-// SYNC TASK TO GOOGLE CALENDAR
-// ==========================================
-
 export const syncTaskToGoogleCalendar = async (
   userId,
   taskId
 ) => {
   try {
-    // Ambil data task terbaru dari database.
     const result = await pool.query(
       `SELECT
         id,
@@ -314,7 +278,6 @@ export const syncTaskToGoogleCalendar = async (
 
     const task = result.rows[0];
 
-    // Task tanpa deadline tidak membutuhkan event.
     if (!task.deadline) {
       if (!task.google_event_id) {
         await updateSyncStatus(
@@ -366,7 +329,6 @@ export const syncTaskToGoogleCalendar = async (
 
     let response;
 
-    // Jika event sudah ada, perbarui event tersebut.
     if (task.google_event_id) {
       try {
         response = await calendar.events.update({
@@ -375,8 +337,6 @@ export const syncTaskToGoogleCalendar = async (
           requestBody: event,
         });
       } catch (error) {
-        // Jika event sebelumnya sudah dihapus di Google,
-        // buat event baru agar sinkronisasi tetap berjalan.
         if (![404, 410].includes(error.code)) {
           throw error;
         }
@@ -387,7 +347,6 @@ export const syncTaskToGoogleCalendar = async (
         });
       }
     } else {
-      // Task baru: buat event baru.
       response = await calendar.events.insert({
         calendarId: 'primary',
         requestBody: event,
@@ -439,10 +398,6 @@ export const syncTaskToGoogleCalendar = async (
   }
 };
 
-// ==========================================
-// DELETE GOOGLE CALENDAR EVENT
-// ==========================================
-
 export const deleteGoogleCalendarEvent = async (
   userId,
   eventId
@@ -461,7 +416,6 @@ export const deleteGoogleCalendarEvent = async (
 
     return { success: true };
   } catch (error) {
-    // Event yang sudah tidak ada dianggap berhasil dihapus.
     if ([404, 410].includes(error.code)) {
       return { success: true };
     }
