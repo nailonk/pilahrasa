@@ -1,5 +1,6 @@
 
 import { LogOut, Menu, UserRound, CalendarDays } from 'lucide-react'
+import NotificationCenter from '../notifications/notificationCenter';
 
 export default function Navbar({
   onMenuClick,
@@ -44,6 +45,9 @@ export default function Navbar({
             <span className="h-2 w-2 rounded-full bg-[#e9a0bd]" />
           </button>
         )}
+
+        {/* NOTIFICATION CENTER */}
+        <NotificationCenter />
 
         {/* PENGATURAN AKUN */}
         <button
