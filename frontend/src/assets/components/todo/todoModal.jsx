@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 
 export default function TodoModal({ isOpen, onClose, onSave, editingTask }) {
@@ -7,6 +7,10 @@ export default function TodoModal({ isOpen, onClose, onSave, editingTask }) {
   const [priority, setPriority] = useState('Sedang')
   const [duration, setDuration] = useState('30 menit')
   const [deadline, setDeadline] = useState('2026-12-08, 10:00')
+  const [isClosing, setIsClosing] = useState(false)
+
+  const backdropRef = useRef(null)
+  const modalRef = useRef(null)
 
   useEffect(() => {
     if (editingTask) {
@@ -24,12 +28,116 @@ export default function TodoModal({ isOpen, onClose, onSave, editingTask }) {
     }
   }, [editingTask, isOpen])
 
+  useEffect(() => {
+    if (!isOpen) {
+      setIsClosing(false)
+      return
+    }
+
+    const backdropEl = backdropRef.current
+    const modalEl = modalRef.current
+    const animations = []
+
+    if (backdropEl) {
+      animations.push(
+        backdropEl.animate(
+          [{ opacity: 0 }, { opacity: 1 }],
+          { duration: 200, easing: 'ease-out', fill: 'forwards' }
+        )
+      )
+    }
+
+    if (modalEl) {
+      animations.push(
+        modalEl.animate(
+          [
+            { opacity: 0, transform: 'translateY(14px) scale(0.96)' },
+            { opacity: 1, transform: 'translateY(0px) scale(1)' },
+          ],
+          {
+            duration: 260,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'forwards',
+          }
+        )
+      )
+    }
+
+    return () => {
+      animations.forEach((anim) => anim.cancel())
+    }
+  }, [isOpen])
+
   if (!isOpen) return null
+
+  const handleAnimatedClose = (afterClose) => {
+    if (isClosing) return
+    setIsClosing(true)
+
+    const backdropEl = backdropRef.current
+    const modalEl = modalRef.current
+
+    if (backdropEl) {
+      backdropEl.animate(
+        [{ opacity: 1 }, { opacity: 0 }],
+        { duration: 180, easing: 'ease-in', fill: 'forwards' }
+      )
+    }
+
+    if (!modalEl) {
+      setIsClosing(false)
+      onClose?.()
+      afterClose?.()
+      return
+    }
+
+    const modalAnim = modalEl.animate(
+      [
+        { opacity: 1, transform: 'translateY(0px) scale(1)' },
+        { opacity: 0, transform: 'translateY(10px) scale(0.96)' },
+      ],
+      {
+        duration: 180,
+        easing: 'cubic-bezier(0.4, 0, 1, 1)',
+        fill: 'forwards',
+      }
+    )
+
+    modalAnim.onfinish = () => {
+      setIsClosing(false)
+      onClose?.()
+      afterClose?.()
+    }
+  }
+
+  const shakeModal = () => {
+    const modalEl = modalRef.current
+    if (!modalEl) return
+
+    modalEl.animate(
+      [
+        { transform: 'translateX(0px)' },
+        { transform: 'translateX(-7px)' },
+        { transform: 'translateX(7px)' },
+        { transform: 'translateX(-4px)' },
+        { transform: 'translateX(4px)' },
+        { transform: 'translateX(0px)' },
+      ],
+      {
+        duration: 300,
+        easing: 'ease-in-out',
+      }
+    )
+  }
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    if (!title.trim()) return
-    onSave({
+    if (!title.trim()) {
+      shakeModal()
+      return
+    }
+
+    const savedPayload = {
       id: editingTask ? editingTask.id : Date.now(),
       title: title.trim(),
       description: description.trim(),
@@ -37,18 +145,34 @@ export default function TodoModal({ isOpen, onClose, onSave, editingTask }) {
       duration,
       deadline,
       completed: editingTask ? editingTask.completed : false,
+    }
+
+    handleAnimatedClose(() => {
+      onSave?.(savedPayload)
     })
-    onClose()
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="task-modal" onClick={(e) => e.stopPropagation()}>
+    <div
+      ref={backdropRef}
+      className="modal-backdrop"
+      onClick={() => handleAnimatedClose()}
+    >
+      <div
+        ref={modalRef}
+        className="task-modal"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-[16px] font-bold text-[#3d3047]">
             {editingTask ? 'Edit Tugas' : 'Tambah Tugas Baru'}
           </h2>
-          <button type="button" onClick={onClose} className="text-[#887b91] hover:text-[#44364d]">
+          <button
+            type="button"
+            onClick={() => handleAnimatedClose()}
+            className="cursor-pointer rounded-full p-1 text-[#887b91] transition hover:bg-[#fff2f7] hover:text-[#44364d]"
+            aria-label="Tutup modal"
+          >
             <X size={18} />
           </button>
         </div>
@@ -118,12 +242,27 @@ export default function TodoModal({ isOpen, onClose, onSave, editingTask }) {
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={onClose}
-              className="rounded-full border border-[#f2e8ef] px-4 py-2 text-[12px] font-medium text-[#776a80]"
+              onClick={(e) => {
+                e.currentTarget.animate(
+                  [{ transform: 'scale(0.95)' }, { transform: 'scale(1)' }],
+                  { duration: 150, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+                )
+                handleAnimatedClose()
+              }}
+              className="cursor-pointer rounded-full border border-[#f2e8ef] px-4 py-2 text-[12px] font-medium text-[#776a80] transition hover:bg-[#fff7fa]"
             >
               Batal
             </button>
-            <button type="submit" className="primary-button">
+            <button
+              type="submit"
+              onClick={(e) => {
+                e.currentTarget.animate(
+                  [{ transform: 'scale(0.95)' }, { transform: 'scale(1)' }],
+                  { duration: 150, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+                )
+              }}
+              className="primary-button cursor-pointer"
+            >
               Simpan Tugas
             </button>
           </div>

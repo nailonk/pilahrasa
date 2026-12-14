@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Clock, Calendar, Pencil, Trash2 } from 'lucide-react'
 
 const HOUR = 60 * 60 * 1000
@@ -83,11 +83,101 @@ export default function TodoItemCard({
 }) {
   // Perbarui tiap menit supaya badge ikut berubah saat halaman dibiarkan terbuka
   const [now, setNow] = useState(() => Date.now())
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  const cardRef = useRef(null)
+  const checkBtnRef = useRef(null)
+  const isFirstRenderRef = useRef(true)
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60 * 1000)
     return () => clearInterval(timer)
   }, [])
+
+  // Animasi masuk kartu saat pertama kali dirender
+  useEffect(() => {
+    const cardEl = cardRef.current
+    if (!cardEl) return
+
+    const anim = cardEl.animate(
+      [
+        { opacity: 0, transform: 'translateY(10px) scale(0.99)' },
+        { opacity: 1, transform: 'translateY(0px) scale(1)' },
+      ],
+      {
+        duration: 320,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'both',
+      }
+    )
+
+    return () => anim.cancel()
+  }, [])
+
+  // Animasi saat status selesai (completed) berubah setelah render awal
+  useEffect(() => {
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false
+      return
+    }
+
+    const btnEl = checkBtnRef.current
+    const cardEl = cardRef.current
+
+    if (btnEl) {
+      btnEl.animate(
+        [
+          { transform: 'scale(0.82)' },
+          { transform: 'scale(1.14)' },
+          { transform: 'scale(1)' },
+        ],
+        {
+          duration: 260,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        }
+      )
+    }
+
+    if (cardEl) {
+      cardEl.animate(
+        [
+          { transform: 'scale(0.992)' },
+          { transform: 'scale(1)' },
+        ],
+        {
+          duration: 220,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        }
+      )
+    }
+  }, [task.completed])
+
+  const handleDeleteClick = () => {
+    if (isDeleting) return
+    setIsDeleting(true)
+
+    const cardEl = cardRef.current
+    if (!cardEl) {
+      onDelete(task.id)
+      return
+    }
+
+    const anim = cardEl.animate(
+      [
+        { opacity: 1, transform: 'translateX(0px) scale(1)' },
+        { opacity: 0, transform: 'translateX(18px) scale(0.97)' },
+      ],
+      {
+        duration: 240,
+        easing: 'cubic-bezier(0.4, 0, 1, 1)',
+        fill: 'forwards',
+      }
+    )
+
+    anim.onfinish = () => {
+      onDelete(task.id)
+    }
+  }
 
   const urgency = task.completed ? null : getUrgency(task, now)
 
@@ -99,15 +189,17 @@ export default function TodoItemCard({
 
   return (
     <div
-      className={`panel flex flex-col justify-between gap-3 p-4 transition hover:border-[#f5d0e2] sm:flex-row sm:items-center ${
+      ref={cardRef}
+      className={`panel flex flex-col justify-between gap-3 p-4 transition hover:-translate-y-0.5 hover:border-[#f5d0e2] hover:shadow-xs sm:flex-row sm:items-center ${
         task.completed ? 'task-completed' : ''
       }`}
     >
       <div className="flex items-start gap-3.5">
         <button
+          ref={checkBtnRef}
           type="button"
           onClick={() => onToggle(task.id)}
-          className={`mt-0.5 grid h-5 w-5 flex-none place-items-center rounded-full border transition ${
+          className={`mt-0.5 grid h-5 w-5 flex-none cursor-pointer place-items-center rounded-full border transition ${
             task.completed
               ? 'border-[#a7d7be] bg-[#a7d7be] text-white'
               : 'border-[#ead8e3] bg-white hover:border-[#efa0c5]'
@@ -152,16 +244,23 @@ export default function TodoItemCard({
       <div className="flex items-center gap-2 self-end sm:self-center">
         <button
           type="button"
-          onClick={() => onEdit(task)}
-          className="grid h-8 w-8 place-items-center rounded-lg border border-[#f2e8ef] bg-white text-[#776a80] transition hover:bg-[#fff0f6] hover:text-[#9c567a]"
+          onClick={(e) => {
+            e.currentTarget.animate(
+              [{ transform: 'scale(0.92)' }, { transform: 'scale(1)' }],
+              { duration: 150, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            )
+            onEdit(task)
+          }}
+          className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-[#f2e8ef] bg-white text-[#776a80] transition hover:bg-[#fff0f6] hover:text-[#9c567a]"
           title="Edit tugas"
         >
           <Pencil size={13} />
         </button>
         <button
           type="button"
-          onClick={() => onDelete(task.id)}
-          className="grid h-8 w-8 place-items-center rounded-lg border border-[#f2e8ef] bg-white text-[#776a80] transition hover:bg-[#fff0f6] hover:text-[#b84a68]"
+          disabled={isDeleting}
+          onClick={handleDeleteClick}
+          className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-[#f2e8ef] bg-white text-[#776a80] transition hover:bg-[#fff0f6] hover:text-[#b84a68] disabled:opacity-50"
           title="Hapus tugas"
         >
           <Trash2 size={13} />

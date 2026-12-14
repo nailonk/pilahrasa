@@ -1,0 +1,408 @@
+/* =========================================================
+   Shared Chart Layout & Typography
+   ========================================================= */
+.chart-panel {
+  position: relative;
+  padding: 1.5rem;
+}
+
+.chart-panel--between {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.chart-header {
+  margin-bottom: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.chart-header--wide-gap {
+  gap: 0.75rem;
+}
+
+.chart-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #3d3047;
+}
+
+.chart-hint {
+  display: block;
+  font-size: 11px;
+  color: #887b91;
+}
+
+.chart-subtitle {
+  font-size: 11px;
+  font-weight: 500;
+  color: #887b91;
+}
+
+/* =========================================================
+   Shared Tooltip
+   ========================================================= */
+.chart-tooltip {
+  pointer-events: none;
+  position: absolute;
+  top: -1.25rem;
+  z-index: 20;
+  width: max-content;
+  min-width: 132px;
+  transform: translateX(-50%);
+  border-radius: 0.75rem;
+  border: 1px solid #ebdcf5;
+  background-color: rgba(255, 255, 255, 0.95);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(4px);
+  transition: left 150ms ease;
+}
+
+.chart-tooltip--wide {
+  min-width: 142px;
+}
+
+.chart-tooltip--donut {
+  top: -1rem;
+  min-width: 136px;
+}
+
+.chart-tooltip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.chart-tooltip-top--tight {
+  gap: 0.5rem;
+}
+
+.chart-tooltip-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #3d3047;
+}
+
+.chart-tooltip-badge {
+  border-radius: 0.375rem;
+  padding: 0.125rem 0.375rem;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.chart-tooltip-badge--purple {
+  background-color: #f4effc;
+  color: #7b5bb0;
+}
+
+.chart-tooltip-badge--pink {
+  background-color: #fff2f7;
+  color: #d46b9a;
+}
+
+.chart-tooltip-meta {
+  margin-top: 0.25rem;
+  font-size: 10px;
+  color: #887b91;
+}
+
+.chart-tooltip-meta p + p {
+  margin-top: 0.125rem;
+}
+
+.chart-tooltip-meta strong {
+  font-weight: 600;
+  color: #3d3047;
+}
+
+/* =========================================================
+   Bar Charts (DailyFocusChart & ProductivityChart)
+   ========================================================= */
+.bar-chart-plot {
+  position: relative;
+  margin-top: 1rem;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 1.5rem;
+}
+
+.bar-chart-plot--focus {
+  height: 10rem;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .bar-chart-plot--focus {
+    gap: 1rem;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+}
+
+.bar-chart-plot--productivity {
+  height: 11rem;
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+}
+
+.bar-chart-col {
+  display: flex;
+  flex: 1;
+  cursor: pointer;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  outline: none;
+  opacity: 1;
+  transition: opacity 200ms ease;
+}
+
+.bar-chart-col--dimmed {
+  opacity: 0.55;
+}
+
+.bar-chart-value {
+  font-size: 10px;
+  font-weight: 500;
+  color: #887b91;
+  transition: transform 150ms ease, color 150ms ease;
+}
+
+@media (min-width: 640px) {
+  .bar-chart-value {
+    font-size: 11px;
+  }
+}
+
+.bar-chart-value--active {
+  font-weight: 700;
+  color: #3d3047;
+}
+
+.bar-chart-value--hovered-purple {
+  transform: scale(1.1);
+  font-weight: 800;
+  color: #7b5bb0;
+}
+
+.bar-chart-value--hovered-pink {
+  transform: scale(1.1);
+  font-weight: 800;
+  color: #d46b9a;
+}
+
+.bar-chart-track {
+  display: flex;
+  width: 100%;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.bar-chart-track--focus {
+  height: 7rem;
+}
+
+.bar-chart-track--productivity {
+  height: 8rem;
+}
+
+.bar-chart-bar {
+  width: 100%;
+  max-width: 34px;
+  border-top-left-radius: 0.75rem;
+  border-top-right-radius: 0.75rem;
+  border-bottom-left-radius: 0.375rem;
+  border-bottom-right-radius: 0.375rem;
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.bar-chart-bar--hovered-purple {
+  transform: translateY(-0.25rem) scaleX(1.05);
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05), 0 0 0 2px rgba(201, 179, 232, 0.7);
+}
+
+.bar-chart-bar--hovered-pink {
+  transform: translateY(-0.25rem) scaleX(1.05);
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05), 0 0 0 2px rgba(244, 164, 198, 0.6);
+}
+
+/* Palet warna batang */
+.bar-color-lavender-light {
+  background-color: #e8def5;
+}
+
+.bar-color-lavender {
+  background-color: #c9b3e8;
+}
+
+.bar-color-pink-soft {
+  background-color: #f9dce8;
+}
+
+.bar-color-pink-medium {
+  background-color: #f4a4c6;
+}
+
+.bar-color-pink {
+  background-color: #f195bd;
+}
+
+.bar-chart-label {
+  font-size: 10px;
+  color: #887b91;
+  transition: color 150ms ease;
+}
+
+@media (min-width: 640px) {
+  .bar-chart-label {
+    font-size: 11px;
+  }
+}
+
+.bar-chart-label--active,
+.bar-chart-label--hovered {
+  font-weight: 700;
+  color: #3d3047;
+}
+
+/* =========================================================
+   Task Completion Donut Chart
+   ========================================================= */
+.donut-stage {
+  position: relative;
+  margin-top: 1.25rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.donut-wrapper {
+  position: relative;
+  display: flex;
+  height: 9rem;
+  width: 9rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.donut-svg {
+  height: 100%;
+  width: 100%;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+
+.donut-segment {
+  cursor: pointer;
+  outline: none;
+  opacity: 1;
+  transition: stroke-width 200ms ease, opacity 200ms ease;
+}
+
+.donut-segment--dimmed {
+  opacity: 0.55;
+}
+
+.donut-center {
+  pointer-events: none;
+  position: absolute;
+  text-align: center;
+  transition: transform 150ms ease;
+}
+
+.donut-center-value {
+  display: block;
+  font-size: 22px;
+  line-height: 1;
+  font-weight: 800;
+  color: #3d3047;
+}
+
+.donut-center-label {
+  margin-top: 0.25rem;
+  display: block;
+  font-size: 11px;
+  color: #887b91;
+}
+
+.donut-legend-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.donut-legend-card {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 0.625rem;
+  border-radius: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  outline: none;
+  opacity: 1;
+  transition: all 200ms ease;
+}
+
+.donut-legend-card--completed {
+  border: 1px solid #fae3ed;
+  background-color: #fff3f8;
+}
+
+.donut-legend-card--pending {
+  border: 1px solid #ebe4f7;
+  background-color: #f6f3fc;
+}
+
+.donut-legend-card--hovered-completed {
+  transform: translateY(-0.125rem);
+  box-shadow: 0 0 0 2px rgba(242, 156, 193, 0.6);
+}
+
+.donut-legend-card--hovered-pending {
+  transform: translateY(-0.125rem);
+  box-shadow: 0 0 0 2px rgba(201, 179, 232, 0.7);
+}
+
+.donut-legend-card--dimmed {
+  opacity: 0.65;
+}
+
+.donut-legend-dot {
+  height: 0.625rem;
+  width: 0.625rem;
+  flex: none;
+  border-radius: 9999px;
+}
+
+.donut-legend-dot--completed {
+  background-color: #f29cc1;
+}
+
+.donut-legend-dot--pending {
+  background-color: #c9b3e8;
+}
+
+.donut-legend-label {
+  font-size: 10px;
+  color: #887b91;
+}
+
+.donut-legend-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: #3d3047;
+}
