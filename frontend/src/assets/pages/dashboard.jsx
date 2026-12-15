@@ -11,7 +11,7 @@ import {
 import StatCard from '../components/dashboard/statCard'
 import TaskList from '../components/dashboard/taskList'
 import PomodoroTimer from '../components/dashboard/pomodoroTimer'
-import ProductivityChart from '../components/dashboard/productivityChart'
+import ProductivityChart from '../components/dashboard/calendar'
 import UpcomingTasks from '../components/dashboard/upcomingTasks'
 
 export default function Dashboard({

@@ -1,4 +1,4 @@
-
+import { useEffect, useRef, useState } from 'react'
 import {
   CalendarDays,
   Clock3,
@@ -12,6 +12,49 @@ export default function TaskList({
   onViewAll,
 }) {
   const visibleTasks = tasks.slice(0, 4)
+  const [visibleCount, setVisibleCount] = useState(0)
+  const [bouncingId, setBouncingId] = useState(null)
+  const rowRefs = useRef({})
+
+  // Animasi muncul bertahap (stagger) menggunakan JS timer
+  useEffect(() => {
+    setVisibleCount(0)
+    if (visibleTasks.length === 0) return
+
+    const timers = visibleTasks.map((_, idx) =>
+      setTimeout(() => {
+        setVisibleCount(prev => Math.max(prev, idx + 1))
+      }, 70 * (idx + 1))
+    )
+
+    return () => timers.forEach(clearTimeout)
+  }, [visibleTasks.length, tasks])
+
+  // Efek pantulan singkat saat status tugas diubah
+  const handleToggleWithAnimation = (e, id) => {
+    e.stopPropagation()
+    setBouncingId(id)
+    onToggleTask?.(id)
+
+    setTimeout(() => {
+      setBouncingId(prev => (prev === id ? null : prev))
+    }, 320)
+  }
+
+  // Efek geser halus mengikuti posisi kursor (JS mouse event)
+  const handleMouseMove = (e, id) => {
+    const el = rowRefs.current[id]
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const offsetX = ((e.clientX - rect.left) / rect.width - 0.5) * 8
+    el.style.transform = `translate3d(${offsetX.toFixed(1)}px, -1px, 0)`
+  }
+
+  const handleMouseLeave = id => {
+    const el = rowRefs.current[id]
+    if (!el) return
+    el.style.transform = 'translate3d(0px, 0px, 0)'
+  }
 
   return (
     <section className="panel task-panel">
@@ -20,7 +63,7 @@ export default function TaskList({
 
         <button
           type="button"
-          className="primary-button !px-3 !py-1.5 text-[9px]"
+          className="primary-button !px-3 !py-1.5 text-[9px] transition-transform duration-150 active:scale-95"
           onClick={onOpenAddTodo}
         >
           <Plus size={12} />
@@ -29,15 +72,30 @@ export default function TaskList({
       </div>
 
       <div className="space-y-2">
-        {visibleTasks.map(task => {
+        {visibleTasks.map((task, idx) => {
           const durationLabel =
             task.duration ??
             (task.durationMinutes != null
               ? `${task.durationMinutes} menit`
               : '-')
+          const isVisible = idx < visibleCount
+          const isBouncing = bouncingId === task.id
 
           return (
             <div
+              ref={node => {
+                rowRefs.current[task.id] = node
+              }}
+              onMouseMove={e => handleMouseMove(e, task.id)}
+              onMouseLeave={() => handleMouseLeave(task.id)}
+              style={{
+                opacity: isVisible ? 1 : 0,
+                transform: isVisible
+                  ? 'translate3d(0px, 0px, 0)'
+                  : 'translate3d(-10px, 6px, 0)',
+                transition:
+                  'opacity 280ms ease-out, transform 280ms ease-out, background-color 180ms ease',
+              }}
               className={`task-row ${
                 task.completed ? 'task-completed' : ''
               }`}
@@ -45,10 +103,14 @@ export default function TaskList({
             >
               <button
                 type="button"
+                style={{
+                  transform: isBouncing ? 'scale(1.28)' : 'scale(1)',
+                  transition: 'transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+                }}
                 className={`task-check ${
                   task.completed ? 'task-check-done' : ''
                 }`}
-                onClick={() => onToggleTask?.(task.id)}
+                onClick={e => handleToggleWithAnimation(e, task.id)}
                 aria-label={
                   task.completed
                     ? 'Tandai belum selesai'
@@ -59,7 +121,7 @@ export default function TaskList({
               </button>
 
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[10px] font-medium text-[#3f3148]">
+                <p className="truncate text-[10px] font-medium text-[#3f3148] transition-opacity duration-200">
                   {task.title}
                 </p>
 
@@ -89,7 +151,7 @@ export default function TaskList({
       <div className="mt-3 flex justify-end">
         <button
           type="button"
-          className="inline-flex cursor-pointer items-center gap-1 !text-[10px] !font-medium !text-[#a75c83] hover:underline"
+          className="inline-flex cursor-pointer items-center gap-1 !text-[10px] !font-medium !text-[#a75c83] transition-transform duration-150 hover:translate-x-0.5 hover:underline"
           onClick={onViewAll}
         >
           Lihat Semua
