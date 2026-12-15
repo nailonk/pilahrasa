@@ -1,65 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { apiFetch } from '../../../lib/api'
 import '../../../styles/charts.css'
-
-const FOCUS_CONFIG = {
-  Hari: {
-    title: 'Durasi Fokus Per Sesi (Menit)',
-    subtitle: 'Rata-rata 25 menit / sesi',
-    maxMinutes: 45,
-    data: [
-      { label: '08:00', minutes: 20, sessions: 1, colorClass: 'bar-color-lavender-light' },
-      { label: '10:00', minutes: 35, sessions: 2, colorClass: 'bar-color-lavender' },
-      { label: '13:00', minutes: 25, sessions: 1, colorClass: 'bar-color-lavender-light' },
-      { label: '15:00', minutes: 40, sessions: 2, colorClass: 'bar-color-pink', active: true },
-      { label: '19:00', minutes: 15, sessions: 1, colorClass: 'bar-color-lavender' },
-      { label: '21:00', minutes: 15, sessions: 1, colorClass: 'bar-color-lavender-light' },
-    ],
-  },
-  Minggu: {
-    title: 'Durasi Fokus Harian (Menit)',
-    subtitle: 'Rata-rata 57 menit / hari',
-    maxMinutes: 100,
-    data: [
-      { label: 'Sen', minutes: 50, sessions: 2, colorClass: 'bar-color-lavender' },
-      { label: 'Sel', minutes: 75, sessions: 3, colorClass: 'bar-color-lavender' },
-      { label: 'Rab', minutes: 50, sessions: 2, colorClass: 'bar-color-lavender-light' },
-      { label: 'Kam', minutes: 90, sessions: 4, colorClass: 'bar-color-lavender' },
-      { label: 'Jum', minutes: 75, sessions: 3, colorClass: 'bar-color-pink', active: true },
-      { label: 'Sab', minutes: 35, sessions: 2, colorClass: 'bar-color-lavender-light' },
-      { label: 'Min', minutes: 25, sessions: 1, colorClass: 'bar-color-lavender-light' },
-    ],
-  },
-  Bulan: {
-    title: 'Durasi Fokus Mingguan (Menit)',
-    subtitle: 'Rata-rata 364 menit / minggu',
-    maxMinutes: 500,
-    data: [
-      { label: 'Mgg 1', minutes: 310, sessions: 12, colorClass: 'bar-color-lavender' },
-      { label: 'Mgg 2', minutes: 365, sessions: 14, colorClass: 'bar-color-lavender' },
-      { label: 'Mgg 3', minutes: 440, sessions: 17, colorClass: 'bar-color-pink', active: true },
-      { label: 'Mgg 4', minutes: 340, sessions: 13, colorClass: 'bar-color-lavender-light' },
-    ],
-  },
-  Tahun: {
-    title: 'Durasi Fokus Bulanan (Menit)',
-    subtitle: 'Rata-rata 1.553 menit / bulan',
-    maxMinutes: 2200,
-    data: [
-      { label: 'Jan', minutes: 1215, sessions: 48, colorClass: 'bar-color-lavender-light' },
-      { label: 'Feb', minutes: 1360, sessions: 52, colorClass: 'bar-color-lavender' },
-      { label: 'Mar', minutes: 1510, sessions: 58, colorClass: 'bar-color-lavender' },
-      { label: 'Apr', minutes: 1440, sessions: 55, colorClass: 'bar-color-lavender-light' },
-      { label: 'Mei', minutes: 1650, sessions: 62, colorClass: 'bar-color-lavender' },
-      { label: 'Jun', minutes: 1610, sessions: 60, colorClass: 'bar-color-lavender' },
-      { label: 'Jul', minutes: 1505, sessions: 57, colorClass: 'bar-color-lavender-light' },
-      { label: 'Agu', minutes: 1750, sessions: 66, colorClass: 'bar-color-lavender' },
-      { label: 'Sep', minutes: 1880, sessions: 71, colorClass: 'bar-color-lavender' },
-      { label: 'Okt', minutes: 2025, sessions: 76, colorClass: 'bar-color-pink', active: true },
-      { label: 'Nov', minutes: 1730, sessions: 65, colorClass: 'bar-color-lavender' },
-      { label: 'Des', minutes: 1570, sessions: 59, colorClass: 'bar-color-lavender-light' },
-    ],
-  },
-}
 
 function easeOutCubic(t) {
   return 1 - Math.pow(1 - t, 3)
@@ -72,15 +13,81 @@ function formatDuration(minutes) {
   return mins > 0 ? `${hours}j ${mins}m` : `${hours}j`
 }
 
-export default function DailyFocusChart({ period = 'Minggu' }) {
-  const current = FOCUS_CONFIG[period] || FOCUS_CONFIG.Minggu
-  const [animatedMinutes, setAnimatedMinutes] = useState(() => current.data.map(() => 0))
+export default function DailyFocusChart() {
+  const [data, setData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [animatedMinutes, setAnimatedMinutes] = useState([])
   const [hoveredIndex, setHoveredIndex] = useState(null)
+  const [tooltipLeft, setTooltipLeft] = useState(0)
   const tooltipRef = useRef(null)
 
+  // Ambil data dari backend (getFocusChart)
+  useEffect(() => {
+    const controller = new AbortController()
+
+    const fetchFocus = async () => {
+      setLoading(true)
+      setError(null)
+
+      try {
+        let json = await apiFetch('/stress/focus-chart', {
+          signal: controller.signal,
+        })
+
+        if (json && typeof json.json === 'function') {
+          if (!json.ok) throw new Error(`Request gagal (${json.status})`)
+          json = await json.json()
+        }
+
+        const payload = json?.data ?? json
+        const rows = Array.isArray(payload?.items) ? payload.items : []
+
+        setData(
+          rows.map((r) => ({
+            label: String(r.label),
+            minutes: Number(r.minutes) || 0,
+            sessions: Number(r.sessions) || 0,
+          }))
+        )
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          console.error('Gagal mengambil data grafik fokus:', err)
+          setData([])
+          setError('Gagal memuat data grafik fokus.')
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }
+
+    fetchFocus()
+    return () => controller.abort()
+  }, [])
+
+  // Nilai turunan dari data asli
+  const totalMinutes = data.reduce((sum, i) => sum + i.minutes, 0)
+  const totalSessions = data.reduce((sum, i) => sum + i.sessions, 0)
+  const average = totalSessions > 0 ? totalMinutes / totalSessions : 0
+  const maxValue = Math.max(0, ...data.map((i) => i.minutes))
+  const maxMinutes = Math.max(10, Math.ceil((maxValue * 1.15) / 5) * 5)
+  const activeIndex = maxValue > 0 ? data.findIndex((i) => i.minutes === maxValue) : -1
+
+  const subtitle = loading
+    ? 'Memuat...'
+    : totalMinutes === 0
+      ? 'Belum ada tugas yang dikerjakan hari ini'
+      : `Rata-rata ${Math.round(average)} menit / sesi`
+
+  const getColorClass = (item, idx) => {
+    if (idx === activeIndex) return 'bar-color-pink'
+    return item.minutes >= average ? 'bar-color-lavender' : 'bar-color-lavender-light'
+  }
+
+  // Animasi batang
   useEffect(() => {
     setHoveredIndex(null)
-    const targets = current.data.map((item) => item.minutes)
+    const targets = data.map((item) => item.minutes)
     const duration = 600
     const stagger = 45
     const startTime = performance.now()
@@ -117,8 +124,9 @@ export default function DailyFocusChart({ period = 'Minggu' }) {
     return () => {
       if (frameId) cancelAnimationFrame(frameId)
     }
-  }, [period, current.data])
+  }, [data])
 
+  // Animasi tooltip
   useEffect(() => {
     const tooltipEl = tooltipRef.current
     if (!tooltipEl || hoveredIndex === null) return
@@ -138,26 +146,48 @@ export default function DailyFocusChart({ period = 'Minggu' }) {
     return () => anim.cancel()
   }, [hoveredIndex])
 
-  const hoveredItem = hoveredIndex !== null ? current.data[hoveredIndex] : null
-  const totalItems = current.data.length
-  const tooltipLeftPercent =
-    hoveredIndex !== null ? ((hoveredIndex + 0.5) / totalItems) * 100 : 50
+  // Posisi tooltip mengikuti batang yang di-hover
+  const showTooltip = (idx, el) => {
+    setHoveredIndex(idx)
+    setTooltipLeft(el.offsetLeft + el.offsetWidth / 2)
+  }
+
+  const hoveredItem = hoveredIndex !== null ? data[hoveredIndex] : null
 
   return (
     <div className="panel chart-panel" onMouseLeave={() => setHoveredIndex(null)}>
       <div className="chart-header">
         <div>
-          <h3 className="chart-title">{current.title}</h3>
-          <p className="chart-hint">Arahkan kursor ke batang untuk detail durasi & sesi</p>
+          <h3 className="chart-title">Durasi Fokus Per Sesi (Menit)</h3>
+          <p className="chart-hint">
+            {error ?? 'Arahkan kursor ke batang untuk detail durasi & sesi'}
+          </p>
         </div>
-        <span className="chart-subtitle">{current.subtitle}</span>
+        <span className="chart-subtitle">{subtitle}</span>
       </div>
 
-      <div className="bar-chart-plot bar-chart-plot--focus">
+      <div
+        className="bar-chart-plot bar-chart-plot--focus"
+        style={{ justifyContent: 'flex-start' }}
+      >
+        {!loading && !error && data.length === 0 && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'grid',
+              placeItems: 'center',
+              pointerEvents: 'none',
+            }}
+          >
+            <p className="chart-hint">Belum ada tugas yang dikerjakan hari ini.</p>
+          </div>
+        )}
+
         {hoveredItem && (
           <div
             ref={tooltipRef}
-            style={{ left: `${tooltipLeftPercent}%` }}
+            style={{ left: `${tooltipLeft}px` }}
             className="chart-tooltip chart-tooltip--wide"
           >
             <div className="chart-tooltip-top">
@@ -177,18 +207,19 @@ export default function DailyFocusChart({ period = 'Minggu' }) {
           </div>
         )}
 
-        {current.data.map((item, idx) => {
+        {data.map((item, idx) => {
           const displayMinutes = animatedMinutes[idx] ?? 0
           const heightPercent = Math.min(
-            Math.round((displayMinutes / current.maxMinutes) * 100),
+            Math.round((displayMinutes / maxMinutes) * 100),
             100
           )
+          const isActive = idx === activeIndex
           const isHovered = hoveredIndex === idx
           const isDimmed = hoveredIndex !== null && !isHovered
 
           const valueClasses = [
             'bar-chart-value',
-            item.active ? 'bar-chart-value--active' : '',
+            isActive ? 'bar-chart-value--active' : '',
             isHovered ? 'bar-chart-value--hovered-purple' : '',
           ]
             .filter(Boolean)
@@ -196,7 +227,7 @@ export default function DailyFocusChart({ period = 'Minggu' }) {
 
           const barClasses = [
             'bar-chart-bar',
-            item.colorClass,
+            getColorClass(item, idx),
             isHovered ? 'bar-chart-bar--hovered-purple' : '',
           ]
             .filter(Boolean)
@@ -204,7 +235,7 @@ export default function DailyFocusChart({ period = 'Minggu' }) {
 
           const labelClasses = [
             'bar-chart-label',
-            item.active ? 'bar-chart-label--active' : '',
+            isActive ? 'bar-chart-label--active' : '',
             isHovered ? 'bar-chart-label--hovered' : '',
           ]
             .filter(Boolean)
@@ -214,8 +245,9 @@ export default function DailyFocusChart({ period = 'Minggu' }) {
             <div
               key={idx}
               tabIndex={0}
-              onMouseEnter={() => setHoveredIndex(idx)}
-              onFocus={() => setHoveredIndex(idx)}
+              style={{ flex: '0 0 auto', width: '64px' }}
+              onMouseEnter={(e) => showTooltip(idx, e.currentTarget)}
+              onFocus={(e) => showTooltip(idx, e.currentTarget)}
               onBlur={() => setHoveredIndex(null)}
               className={`bar-chart-col ${isDimmed ? 'bar-chart-col--dimmed' : ''}`}
             >

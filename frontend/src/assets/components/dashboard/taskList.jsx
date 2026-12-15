@@ -73,11 +73,14 @@ export default function TaskList({
 
       <div className="space-y-2">
         {visibleTasks.map((task, idx) => {
+          const isDone = task.completed ?? task.status === 'done'
           const durationLabel =
             task.duration ??
             (task.durationMinutes != null
               ? `${task.durationMinutes} menit`
-              : '-')
+              : task.duration_task != null
+                ? `${task.duration_task} menit`
+                : '-')
           const isVisible = idx < visibleCount
           const isBouncing = bouncingId === task.id
 
@@ -97,7 +100,7 @@ export default function TaskList({
                   'opacity 280ms ease-out, transform 280ms ease-out, background-color 180ms ease',
               }}
               className={`task-row ${
-                task.completed ? 'task-completed' : ''
+                isDone ? 'task-completed' : ''
               }`}
               key={task.id}
             >
@@ -108,16 +111,16 @@ export default function TaskList({
                   transition: 'transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1)',
                 }}
                 className={`task-check ${
-                  task.completed ? 'task-check-done' : ''
+                  isDone ? 'task-check-done' : ''
                 }`}
                 onClick={e => handleToggleWithAnimation(e, task.id)}
                 aria-label={
-                  task.completed
+                  isDone
                     ? 'Tandai belum selesai'
                     : 'Tandai selesai'
                 }
               >
-                {task.completed && <span>✓</span>}
+                {isDone && <span>✓</span>}
               </button>
 
               <div className="min-w-0 flex-1">

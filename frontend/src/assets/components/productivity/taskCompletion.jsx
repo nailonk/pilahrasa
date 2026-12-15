@@ -1,30 +1,68 @@
 import { useEffect, useRef, useState } from 'react'
+import { apiFetch } from '../../../lib/api'
 import '../../../styles/charts.css'
 
 function easeOutQuart(t) {
   return 1 - Math.pow(1 - t, 4)
 }
 
-export default function TaskCompletionDonut({
-  tasks,
-  completedCount = 412,
-  pendingCount = 29,
-}) {
-  const finalCompleted = Array.isArray(tasks)
-    ? tasks.filter((item) => item.completed || item.status === 'done').length
-    : completedCount
-
-  const finalPending = Array.isArray(tasks)
-    ? tasks.filter((item) => !(item.completed || item.status === 'done')).length
-    : pendingCount
-
-  const total = finalCompleted + finalPending
-  const targetPercentage = total > 0 ? Math.round((finalCompleted / total) * 100) : 0
-  const pendingPercentage = total > 0 ? 100 - targetPercentage : 0
+export default function TaskCompletionDonut() {
+  const [counts, setCounts] = useState({ completed: 0, pending: 0 })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
   const [animatedPercentage, setAnimatedPercentage] = useState(0)
   const [hoveredSegment, setHoveredSegment] = useState(null)
   const tooltipRef = useRef(null)
+
+  // Ambil data donut dari backend
+  useEffect(() => {
+    const controller = new AbortController()
+
+    const fetchDonut = async () => {
+      setLoading(true)
+      setError(null)
+
+      try {
+        let json = await apiFetch('/stress/task-completion', {
+          signal: controller.signal,
+        })
+
+        // Kalau apiFetch mengembalikan Response, ubah ke JSON
+        if (json && typeof json.json === 'function') {
+          if (!json.ok) throw new Error(`Request gagal (${json.status})`)
+          json = await json.json()
+        }
+
+        const payload = json?.data ?? json
+        if (!payload || typeof payload !== 'object') {
+          throw new Error('Format response tidak dikenali')
+        }
+
+        setCounts({
+          completed: Number(payload.completed ?? 0),
+          pending: Number(payload.pending ?? 0),
+        })
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          console.error('Gagal mengambil data donut tugas:', err)
+          setCounts({ completed: 0, pending: 0 })
+          setError('Gagal memuat data tugas.')
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }
+
+    fetchDonut()
+    return () => controller.abort()
+  }, [])
+
+  const finalCompleted = counts.completed
+  const finalPending = counts.pending
+  const total = finalCompleted + finalPending
+  const targetPercentage = total > 0 ? Math.round((finalCompleted / total) * 100) : 0
+  const pendingPercentage = total > 0 ? 100 - targetPercentage : 0
 
   useEffect(() => {
     const duration = 800
@@ -69,7 +107,7 @@ export default function TaskCompletionDonut({
 
   const radius = 52
   const circumference = 2 * Math.PI * radius
-  const animatedPendingRatio = Math.max(0, 100 - animatedPercentage)
+  const animatedPendingRatio = total > 0 ? Math.max(0, 100 - animatedPercentage) : 0
 
   const completedArcLength = (animatedPercentage / 100) * circumference
   const pendingArcLength = (animatedPendingRatio / 100) * circumference
@@ -77,17 +115,15 @@ export default function TaskCompletionDonut({
   const isCompletedHovered = hoveredSegment === 'completed'
   const isPendingHovered = hoveredSegment === 'pending'
 
-  const centerValue = isCompletedHovered
-    ? `${targetPercentage}%`
-    : isPendingHovered
-      ? `${pendingPercentage}%`
-      : `${animatedPercentage}%`
+  const centerValue = loading
+    ? '...'
+    : isCompletedHovered
+      ? `${targetPercentage}%`
+      : isPendingHovered
+        ? `${pendingPercentage}%`
+        : `${animatedPercentage}%`
 
-  const centerLabel = isCompletedHovered
-    ? 'Selesai'
-    : isPendingHovered
-      ? 'Belum Selesai'
-      : 'Selesai'
+  const centerLabel = isPendingHovered ? 'Belum Selesai' : 'Selesai'
 
   return (
     <div
@@ -96,11 +132,13 @@ export default function TaskCompletionDonut({
     >
       <div>
         <h3 className="chart-title">Tugas Selesai vs Belum Selesai</h3>
-        <p className="chart-hint">Arahkan kursor ke lingkaran atau kartu untuk detail</p>
+        <p className="chart-hint">
+          {error ?? 'Arahkan kursor ke lingkaran atau kartu untuk detail'}
+        </p>
       </div>
 
       <div className="donut-stage">
-        {hoveredSegment && (
+        {hoveredSegment && total > 0 && (
           <div
             ref={tooltipRef}
             style={{ left: isCompletedHovered ? '32%' : '68%' }}
@@ -196,7 +234,7 @@ export default function TaskCompletionDonut({
           <span className="donut-legend-dot donut-legend-dot--completed" />
           <div>
             <p className="donut-legend-label">Selesai</p>
-            <p className="donut-legend-count">{finalCompleted} Tugas</p>
+            <p className="donut-legend-count">{loading ? '-' : finalCompleted} Tugas</p>
           </div>
         </div>
 
@@ -216,7 +254,7 @@ export default function TaskCompletionDonut({
           <span className="donut-legend-dot donut-legend-dot--pending" />
           <div>
             <p className="donut-legend-label">Belum Selesai</p>
-            <p className="donut-legend-count">{finalPending} Tugas</p>
+            <p className="donut-legend-count">{loading ? '-' : finalPending} Tugas</p>
           </div>
         </div>
       </div>

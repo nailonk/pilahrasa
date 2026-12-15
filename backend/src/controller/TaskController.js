@@ -5,7 +5,6 @@ import {
   addTaskSchema,
   getTasksQuerySchema,
   parseDeadline,
-  updateTaskStatusSchema,
   updateTaskSchema,
 } from '../validator/TaskValidator.js';
 
