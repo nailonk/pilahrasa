@@ -1,27 +1,108 @@
 import { useEffect, useRef, useState } from 'react'
+import { apiFetch } from '../../lib/api'
 import { TrendingUp, CircleCheck, ClipboardList, Clock, Award } from 'lucide-react'
 import StatCard from '../components/dashboard/statCard'
 import ProductivityChart from '../components/productivity/productivityChart'
 import TaskCompletionDonut from '../components/productivity/taskCompletion'
 import DailyFocusChart from '../components/productivity/dailyFocusChart'
 
-const STATS_BY_PERIOD = {
-  Hari: { completed: 2, pending: 1, focusTime: '1j 15m', score: '90%' },
-  Minggu: { completed: 9, pending: 5, focusTime: '6j 40m', score: '86%' },
-  Bulan: { completed: 34, pending: 8, focusTime: '24j 15m', score: '81%' },
-  Tahun: { completed: 412, pending: 29, focusTime: '310j 45m', score: '84%' },
+const EMPTY_STATS = {
+  completed: 0,
+  pending: 0,
+  focusTime: '0j 0m',
+  score: '0%',
 }
 
-// Total keseluruhan (tidak ikut berubah saat option grafik diganti)
-const OVERALL_TASKS = {
-  completed: 412,
-  pending: 29,
+const calculateProductivityScore = (completed, pending) => {
+  const safeCompleted = Math.max(0, Number(completed) || 0)
+  const safePending = Math.max(0, Number(pending) || 0)
+  const total = safeCompleted + safePending
+
+  if (total === 0) return '0%'
+  const percentage = Math.round((safeCompleted / total) * 100)
+  return `${Math.min(100, Math.max(0, percentage))}%`
+}
+
+// Menit -> "6j 40m"
+const formatMinutes = (minutes) => {
+  const m = Math.max(0, Math.round(Number(minutes) || 0))
+  return `${Math.floor(m / 60)}j ${m % 60}m`
+}
+
+// Pesan ringkasan sesuai kondisi data asli
+const getInsightMessage = ({ completed, pending, score }) => {
+  if (completed + pending === 0) {
+    return 'Belum ada tugas pada periode ini. Tambahkan tugas di To-Do List untuk mulai memantau produktivitasmu.'
+  }
+  const value = parseInt(score, 10) || 0
+  if (value >= 80) {
+    return 'Luar biasa! Produktivitasmu sangat baik. Pertahankan ritme fokus yang tenang dan konsisten!'
+  }
+  if (value >= 50) {
+    return 'Produktivitasmu cukup baik. Selesaikan beberapa tugas tersisa untuk meningkatkan skormu.'
+  }
+  return 'Masih banyak tugas yang belum selesai. Mulai dari satu tugas kecil, pelan-pelan juga tidak apa-apa.'
 }
 
 export default function ProductivityPage() {
   const [period, setPeriod] = useState('Minggu')
-  const stats = STATS_BY_PERIOD[period]
+  const [taskStats, setTaskStats] = useState(EMPTY_STATS)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const pageRef = useRef(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    const fetchSummary = async () => {
+      setLoading(true)
+      setError(null)
+
+      try {
+        let json = await apiFetch(
+          `/stress/summary?period=${encodeURIComponent(period)}`,
+          { signal: controller.signal }
+        )
+
+        // Kalau apiFetch mengembalikan Response, ubah ke JSON
+        if (json && typeof json.json === 'function') {
+          if (!json.ok) throw new Error(`Request gagal (${json.status})`)
+          json = await json.json()
+        }
+
+        const payload = json?.data ?? json
+        if (!payload || typeof payload !== 'object') {
+          throw new Error('Format response tidak dikenali')
+        }
+
+        const completed = Number(payload.completed ?? 0)
+        const pending = Number(payload.pending ?? 0)
+        const score =
+          payload.score ?? calculateProductivityScore(completed, pending)
+
+        // Waktu fokus: terima string siap pakai, atau angka menit
+        let focusTime = EMPTY_STATS.focusTime
+        if (typeof payload.focusTime === 'string') {
+          focusTime = payload.focusTime
+        } else if (payload.focusMinutes != null) {
+          focusTime = formatMinutes(payload.focusMinutes)
+        }
+
+        setTaskStats({ completed, pending, focusTime, score })
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          console.error('Gagal mengambil ringkasan produktivitas:', err)
+          setTaskStats(EMPTY_STATS)
+          setError('Gagal memuat data produktivitas. Coba muat ulang halaman.')
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }
+
+    fetchSummary()
+    return () => controller.abort()
+  }, [period])
 
   useEffect(() => {
     const el = pageRef.current
@@ -46,9 +127,7 @@ export default function ProductivityPage() {
       animations.push(anim)
     })
 
-    return () => {
-      animations.forEach((anim) => anim.cancel())
-    }
+    return () => animations.forEach((anim) => anim.cancel())
   }, [])
 
   return (
@@ -58,6 +137,7 @@ export default function ProductivityPage() {
         <p className="text-[13px] text-[#887b91]">
           Pantau perkembangan dan kebiasaan produktifmu.
         </p>
+        {error && <p className="mt-1 text-[12px] text-[#d46b6b]">{error}</p>}
       </div>
 
       <div
@@ -68,33 +148,37 @@ export default function ProductivityPage() {
           <TrendingUp size={15} />
         </div>
         <p className="text-[12px] font-medium text-[#5c3e52]">
-          Produktivitasmu meningkat dibandingkan periode sebelumnya. Pertahankan ritme fokus yang
-          tenang dan konsisten!
+          {loading ? 'Memuat data produktivitasmu...' : getInsightMessage(taskStats)}
         </p>
       </div>
 
-      <div data-animate="page-item" className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div
+        data-animate="page-item"
+        className={`mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4 transition-opacity ${
+          loading ? 'opacity-60' : 'opacity-100'
+        }`}
+      >
         <StatCard
           icon={CircleCheck}
-          value={stats.completed}
+          value={taskStats.completed}
           label="Total Tugas Selesai"
           tone="stat-green"
         />
         <StatCard
           icon={ClipboardList}
-          value={stats.pending}
+          value={taskStats.pending}
           label="Total Tugas Belum Selesai"
           tone="stat-orange"
         />
         <StatCard
           icon={Clock}
-          value={stats.focusTime}
+          value={taskStats.focusTime}
           label="Total Waktu Fokus"
           tone="stat-purple"
         />
         <StatCard
           icon={Award}
-          value={stats.score}
+          value={taskStats.score}
           label="Skor Produktivitas"
           tone="stat-pink"
         />
@@ -102,10 +186,7 @@ export default function ProductivityPage() {
 
       <div data-animate="page-item" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_1fr]">
         <ProductivityChart period={period} onPeriodChange={setPeriod} />
-        <TaskCompletionDonut
-          completedCount={OVERALL_TASKS.completed}
-          pendingCount={OVERALL_TASKS.pending}
-        />
+        <TaskCompletionDonut />
       </div>
 
       <div data-animate="page-item">

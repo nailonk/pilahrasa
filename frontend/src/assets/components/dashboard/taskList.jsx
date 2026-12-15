@@ -1,4 +1,3 @@
-
 import {
   CalendarDays,
   Clock3,
@@ -30,32 +29,35 @@ export default function TaskList({
 
       <div className="space-y-2">
         {visibleTasks.map(task => {
+          const isDone = task.completed ?? task.status === 'done'
           const durationLabel =
             task.duration ??
             (task.durationMinutes != null
               ? `${task.durationMinutes} menit`
-              : '-')
+              : task.duration_task != null
+                ? `${task.duration_task} menit`
+                : '-')
 
           return (
             <div
               className={`task-row ${
-                task.completed ? 'task-completed' : ''
+                isDone ? 'task-completed' : ''
               }`}
               key={task.id}
             >
               <button
                 type="button"
                 className={`task-check ${
-                  task.completed ? 'task-check-done' : ''
+                  isDone ? 'task-check-done' : ''
                 }`}
                 onClick={() => onToggleTask?.(task.id)}
                 aria-label={
-                  task.completed
+                  isDone
                     ? 'Tandai belum selesai'
                     : 'Tandai selesai'
                 }
               >
-                {task.completed && <span>✓</span>}
+                {isDone && <span>✓</span>}
               </button>
 
               <div className="min-w-0 flex-1">

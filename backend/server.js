@@ -8,6 +8,7 @@ import taskRoutes from './src/routes/TaskRoutes.js';
 import stressRoutes from './src/routes/StressRoutes.js';
 import calendarRoutes from './src/routes/CalendarRoutes.js';
 import notificationRoutes from './src/routes/NotificationRoutes.js';
+import dashboardRoutes from './src/routes/DashboardRoutes.js';
 const app = express();
 
 app.use(cors());
@@ -18,6 +19,7 @@ app.use('/task', taskRoutes);
 app.use('/stress', stressRoutes);
 app.use('/calendar', calendarRoutes);
 app.use('/notification', notificationRoutes);
+app.use('/dashboard', dashboardRoutes);
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', app: 'PilahRasa Backend' });
