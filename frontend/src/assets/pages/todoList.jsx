@@ -1,5 +1,15 @@
-import { useState } from 'react'
-import { Plus } from 'lucide-react'
+
+import { useState, useRef } from 'react'
+import {
+  Plus,
+  ListTodo,
+  CircleCheck,
+  Clock3,
+  CheckCircle2,
+  AlertCircle,
+  X,
+} from 'lucide-react'
+
 import { apiFetch } from '../../lib/api'
 
 import TodoFilterBar from '../components/todo/todoFilterBar'
@@ -41,9 +51,7 @@ function mapDbTaskToUi(row) {
   }
 }
 
-// Normalisasi payload dari form agar sesuai dengan backend
 function normalizeFormPayload(p) {
-  // Durasi -> menit
   let minutes = null
 
   if (
@@ -86,7 +94,6 @@ function normalizeFormPayload(p) {
     }
   }
 
-  // Deadline
   let date =
     p.deadline_date ??
     p.deadlineDate ??
@@ -119,7 +126,6 @@ function normalizeFormPayload(p) {
     }
   }
 
-  // Cadangan pencarian tanggal dan waktu
   if (!date || !time) {
     for (const value of Object.values(p)) {
       if (typeof value !== 'string') continue
@@ -151,23 +157,68 @@ function normalizeFormPayload(p) {
   }
 }
 
+function SummaryCard({ icon: Icon, label, value, description }) {
+  return (
+    <div className="flex items-center gap-2.5 rounded-xl border border-[#f3e5ef] bg-white p-3 shadow-sm">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#fff0f7] text-[#d66a9f]">
+        <Icon size={17} />
+      </div>
+
+      <div className="min-w-0">
+        <p className="text-[10px] font-medium text-[#96889a]">
+          {label}
+        </p>
+
+        <p className="text-base font-bold text-[#443447]">
+          {value}
+        </p>
+
+        <p className="text-[9px] text-[#a99bab]">
+          {description}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 export default function TodoListPage({
   tasks = [],
   setTasks,
   onTaskCreatedWithDeadline,
   isLoading = false,
 }) {
-  const [errorMsg, setErrorMsg] = useState('')
+  const [toast, setToast] = useState(null)
+  const toastTimerRef = useRef(null)
+
   const [searchQuery, setSearchQuery] = useState('')
   const [activeTab, setActiveTab] = useState('Semua')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingTask, setEditingTask] = useState(null)
 
-  // Filter data tugas
-  const filteredTasks = tasks.filter((task) => {
+  const showToast = (type, message) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current)
+    }
+
+    setToast({ type, message })
+
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null)
+    }, 3500)
+  }
+
+  const completedCount = tasks.filter(
+    task => task.completed
+  ).length
+
+  const pendingCount = tasks.length - completedCount
+
+  const filteredTasks = tasks.filter(task => {
+    const query = searchQuery.toLowerCase()
+
     const matchesSearch =
-      task.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      task.description?.toLowerCase().includes(searchQuery.toLowerCase())
+      task.title?.toLowerCase().includes(query) ||
+      task.description?.toLowerCase().includes(query)
 
     const matchesTab =
       activeTab === 'Semua' ||
@@ -177,16 +228,14 @@ export default function TodoListPage({
     return matchesSearch && matchesTab
   })
 
-  // Toggle status tugas
-  const handleToggleTask = async (id) => {
-    const task = tasks.find((t) => t.id === id)
-
+  const handleToggleTask = async id => {
+    const task = tasks.find(t => t.id === id)
     if (!task) return
 
     const newStatus = task.completed ? 'pending' : 'done'
 
-    setTasks((prev) =>
-      prev.map((t) =>
+    setTasks(prev =>
+      prev.map(t =>
         t.id === id
           ? {
               ...t,
@@ -204,11 +253,18 @@ export default function TodoListPage({
           status: newStatus,
         }),
       })
+
+      showToast(
+        'success',
+        newStatus === 'done'
+          ? 'Tugas ditandai selesai!'
+          : 'Status tugas dikembalikan ke belum selesai.'
+      )
     } catch (err) {
       console.error('TOGGLE TASK ERROR:', err)
 
-      setTasks((prev) =>
-        prev.map((t) =>
+      setTasks(prev =>
+        prev.map(t =>
           t.id === id
             ? {
                 ...t,
@@ -219,96 +275,217 @@ export default function TodoListPage({
         )
       )
 
-      alert(err.message || 'Gagal memperbarui status tugas')
+      showToast(
+        'error',
+        err.message || 'Gagal memperbarui status tugas.'
+      )
     }
   }
 
-  // Hapus tugas
-  const handleDeleteTask = async (id) => {
+  const handleDeleteTask = async id => {
     if (!window.confirm('Hapus tugas ini?')) return
+
+    const previousTasks = [...tasks]
+
+    setTasks(prev => prev.filter(task => task.id !== id))
 
     try {
       await apiFetch(`/task/${id}`, {
         method: 'DELETE',
       })
 
-      setTasks((prev) =>
-        prev.filter((task) => task.id !== id)
-      )
+      showToast('success', 'Tugas berhasil dihapus.')
     } catch (err) {
       console.error('DELETE TASK ERROR:', err)
-      alert(err.message || 'Gagal menghapus tugas')
+
+      setTasks(previousTasks)
+
+      showToast(
+        'error',
+        err.message || 'Gagal menghapus tugas.'
+      )
     }
   }
 
-  // Buka form tambah
   const handleOpenAdd = () => {
     setEditingTask(null)
-    setErrorMsg('')
     setIsFormOpen(true)
   }
 
-  // Buka form edit
-  const handleOpenEdit = (task) => {
+  const handleOpenEdit = task => {
     setEditingTask(task)
-    setErrorMsg('')
     setIsFormOpen(true)
   }
 
-  // Simpan tugas baru atau edit tugas
-  const handleSaveTask = async (formPayload) => {
-    try {
-      setErrorMsg('')
+  const handleSaveTask = async formPayload => {
+    const bodyToSend = normalizeFormPayload(formPayload)
 
-      console.log('FORM PAYLOAD:', formPayload)
+    const rawDeadline =
+      bodyToSend.deadline_date && bodyToSend.deadline_time
+        ? `${bodyToSend.deadline_date}T${bodyToSend.deadline_time}`
+        : bodyToSend.deadline_date || null
 
-      const bodyToSend = normalizeFormPayload(formPayload)
+    if (editingTask) {
+      const targetTask = editingTask
 
-      console.log('BODY KE BACKEND:', bodyToSend)
+      const optimisticUpdated = {
+        ...targetTask,
+        title: bodyToSend.title,
+        description: bodyToSend.description,
+        duration:
+          bodyToSend.duration_task !== null
+            ? `${bodyToSend.duration_task} menit`
+            : '-',
+        durationMinutes: bodyToSend.duration_task,
+        deadline: formatDeadlineDisplay(rawDeadline),
+        rawDeadline,
+        priority: formPayload.priority || targetTask.priority || 'Sedang',
+      }
 
-      if (editingTask) {
-        // Update tugas
-        const json = await apiFetch(`/task/${editingTask.id}`, {
+      setTasks(prev =>
+        prev.map(task =>
+          task.id === targetTask.id ? optimisticUpdated : task
+        )
+      )
+
+      setIsFormOpen(false)
+      setEditingTask(null)
+
+      try {
+        const json = await apiFetch(`/task/${targetTask.id}`, {
           method: 'PUT',
           body: JSON.stringify(bodyToSend),
         })
 
-        const updatedTask = mapDbTaskToUi(json.data)
+        if (json?.data) {
+          const syncedTask = mapDbTaskToUi(json.data)
 
-        setTasks((prev) =>
-          prev.map((task) =>
-            task.id === updatedTask.id ? updatedTask : task
+          setTasks(prev =>
+            prev.map(task =>
+              task.id === targetTask.id ? syncedTask : task
+            )
+          )
+        }
+
+        showToast('success', 'Perubahan tugas berhasil disimpan!')
+      } catch (err) {
+        console.error('SAVE TASK ERROR:', err)
+
+        setTasks(prev =>
+          prev.map(task =>
+            task.id === targetTask.id ? targetTask : task
           )
         )
-      } else {
-        // Tambah tugas
+
+        showToast(
+          'error',
+          err.message === 'Failed to fetch'
+            ? 'Gagal terhubung ke server. Pastikan backend aktif.'
+            : err.message || 'Gagal menyimpan perubahan tugas.'
+        )
+      }
+    } else {
+      const tempId = `temp-${Date.now()}`
+
+      const optimisticTask = {
+        id: tempId,
+        title: bodyToSend.title,
+        description: bodyToSend.description,
+        duration:
+          bodyToSend.duration_task !== null
+            ? `${bodyToSend.duration_task} menit`
+            : '-',
+        durationMinutes: bodyToSend.duration_task,
+        deadline: formatDeadlineDisplay(rawDeadline),
+        rawDeadline,
+        priority: formPayload.priority || 'Sedang',
+        completed: false,
+        status: 'pending',
+      }
+
+      setTasks(prev => [optimisticTask, ...prev])
+
+      setIsFormOpen(false)
+      setEditingTask(null)
+
+      try {
         const json = await apiFetch('/task/tambah', {
           method: 'POST',
           body: JSON.stringify(bodyToSend),
         })
 
-        const newTask = mapDbTaskToUi(json.data)
+        if (json?.data) {
+          const savedTask = mapDbTaskToUi(json.data)
 
-        setTasks((prev) => [newTask, ...prev])
+          setTasks(prev =>
+            prev.map(task =>
+              task.id === tempId ? savedTask : task
+            )
+          )
+        }
 
-        // Tawarkan koneksi Calendar jika tugas memiliki deadline
         if (bodyToSend.deadline_date) {
           onTaskCreatedWithDeadline?.()
         }
+
+        showToast('success', 'Tugas baru berhasil ditambahkan!')
+      } catch (err) {
+        console.error('SAVE TASK ERROR:', err)
+
+        setTasks(prev =>
+          prev.filter(task => task.id !== tempId)
+        )
+
+        showToast(
+          'error',
+          err.message === 'Failed to fetch'
+            ? 'Server tidak terhubung (ERR_CONNECTION_REFUSED). Pastikan backend sudah jalan.'
+            : err.message || 'Gagal menambahkan tugas.'
+        )
       }
-
-      setIsFormOpen(false)
-      setEditingTask(null)
-      setErrorMsg('')
-    } catch (err) {
-      console.error('SAVE TASK ERROR:', err)
-
-      setErrorMsg(err.message || 'Gagal menyimpan tugas')
     }
   }
 
   return (
-    <main className="page-content">
+    <main className="page-content relative space-y-4">
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          role="alert"
+          className={`fixed right-5 top-5 z-50 flex max-w-sm items-center gap-2.5 rounded-xl border px-3 py-2.5 text-[11px] font-medium shadow-lg transition-all ${
+            toast.type === 'success'
+              ? 'border-[#b8326a]/30 bg-[#fff5f9] text-[#7d1843]'
+              : 'border-red-300 bg-red-50 text-red-800'
+          }`}
+        >
+          {toast.type === 'success' ? (
+            <CheckCircle2
+              size={15}
+              className="shrink-0 text-[#b8326a]"
+            />
+          ) : (
+            <AlertCircle
+              size={15}
+              className="shrink-0 text-red-600"
+            />
+          )}
+
+          <p className="flex-1 leading-snug">
+            {toast.message}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="rounded-lg p-1 opacity-70 hover:opacity-100"
+            aria-label="Tutup notifikasi"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
       {isFormOpen ? (
         <TodoFormPage
           onCancel={() => {
@@ -320,27 +497,53 @@ export default function TodoListPage({
         />
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          {/* Header */}
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
-              <h1 className="text-[25px] font-bold tracking-tight text-[#3d3047]">
+              <h1 className="text-[20px] font-bold tracking-tight text-[#3d3047]">
                 To-Do List
               </h1>
 
-              <p className="text-[13px] text-[#887b91]">
-                Atur dan kelola semua tugasmu.
+              <p className="mt-0.5 text-[11px] text-[#887b91]">
+                Atur dan kelola semua tugasmu dengan lebih mudah.
               </p>
             </div>
 
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="primary-button"
+              className="primary-button inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-[11px] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
             >
-              <Plus size={15} />
-              Tambah Tugas
+              <Plus size={14} />
+              <span>Tambah Tugas</span>
             </button>
           </div>
 
+          {/* Ringkasan */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <SummaryCard
+              icon={ListTodo}
+              label="Total Tugas"
+              value={tasks.length}
+              description="Semua tugasmu"
+            />
+
+            <SummaryCard
+              icon={Clock3}
+              label="Belum Selesai"
+              value={pendingCount}
+              description="Tugas yang perlu dikerjakan"
+            />
+
+            <SummaryCard
+              icon={CircleCheck}
+              label="Selesai"
+              value={completedCount}
+              description="Tugas yang sudah diselesaikan"
+            />
+          </div>
+
+          {/* Filter */}
           <TodoFilterBar
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
@@ -348,33 +551,65 @@ export default function TodoListPage({
             setActiveTab={setActiveTab}
           />
 
-          {errorMsg && (
-            <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-[13px] text-red-700">
-              {errorMsg}
+          {/* Daftar tugas */}
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[13px] font-bold text-[#443447]">
+                Daftar Tugas
+              </h2>
             </div>
-          )}
 
-          <div className="space-y-3">
             {isLoading ? (
-              <div className="panel p-8 text-center text-[13px] text-[#887b91]">
-                Memuat daftar tugas...
+              <div className="rounded-xl border border-[#f3e5ef] bg-white p-8 text-center shadow-sm">
+                <div className="mx-auto mb-3 h-7 w-7 animate-spin rounded-full border-2 border-[#f3d5e5] border-t-[#d66a9f]" />
+
+                <p className="text-[11px] font-medium text-[#887b91]">
+                  Memuat daftar tugas...
+                </p>
               </div>
             ) : filteredTasks.length > 0 ? (
-              filteredTasks.map((task) => (
-                <TodoItemCard
-                  key={task.id}
-                  task={task}
-                  onToggle={handleToggleTask}
-                  onEdit={handleOpenEdit}
-                  onDelete={handleDeleteTask}
-                />
-              ))
+              <div className="space-y-2.5">
+                {filteredTasks.map(task => (
+                  <TodoItemCard
+                    key={task.id}
+                    task={task}
+                    onToggle={handleToggleTask}
+                    onEdit={handleOpenEdit}
+                    onDelete={handleDeleteTask}
+                  />
+                ))}
+              </div>
             ) : (
-              <div className="panel p-8 text-center text-[13px] text-[#887b91]">
-                Tidak ada tugas yang ditemukan.
+              <div className="rounded-xl border border-dashed border-[#e9d5e2] bg-white px-4 py-9 text-center">
+                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#fff0f7] text-[#d66a9f]">
+                  <ListTodo size={21} />
+                </div>
+
+                <h3 className="mb-1 text-[13px] font-bold text-[#443447]">
+                  {searchQuery || activeTab !== 'Semua'
+                    ? 'Tugas tidak ditemukan'
+                    : 'Belum ada tugas'}
+                </h3>
+
+                <p className="mx-auto max-w-xs text-[10px] leading-relaxed text-[#96889a]">
+                  {searchQuery || activeTab !== 'Semua'
+                    ? 'Coba ubah kata kunci pencarian atau pilih filter lainnya.'
+                    : 'Mulai atur aktivitasmu dengan menambahkan tugas pertama.'}
+                </p>
+
+                {!searchQuery && activeTab === 'Semua' && (
+                  <button
+                    type="button"
+                    onClick={handleOpenAdd}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#d66a9f] px-3 py-2 text-[10px] font-semibold text-white transition hover:bg-[#c4588d]"
+                  >
+                    <Plus size={13} />
+                    Tambah Tugas
+                  </button>
+                )}
               </div>
             )}
-          </div>
+          </section>
         </>
       )}
     </main>

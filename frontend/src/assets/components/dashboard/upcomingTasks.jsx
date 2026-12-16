@@ -1,64 +1,108 @@
-import { useEffect, useRef, useState } from 'react'
 
-const priorityClass = {
-  Mendesak: 'priority-urgent',
-  Sedang: 'priority-medium',
-  Rendah: 'priority-low',
-}
+import { useEffect, useState } from 'react'
 
-const urgencyStyle = {
-  Terlambat: 'bg-[#f9d3d3] text-[#9b1c1c]',
-  'Sangat Mendesak': 'bg-[#fbdcdc] text-[#b42318]',
-  Mendesak: 'bg-[#fde8d3] text-[#b45309]',
-  Sedang: 'bg-[#fdf3c8] text-[#8a6a05]',
-  Rendah: 'bg-[#eaf7ef] text-[#527b61]',
-}
+const DAY = 24 * 60 * 60 * 1000
 
-const dotClass = {
-  Terlambat: 'priority-urgent',
-  'Sangat Mendesak': 'priority-urgent',
-  Mendesak: 'priority-urgent',
-  Sedang: 'priority-medium',
-  Rendah: 'priority-low',
-}
-
-function resolveUrgencyLabel(task) {
-  if (typeof getUrgencyLabel === 'function') {
-    return getUrgencyLabel(task)
+function getDeadlineDate(task) {
+  if (task.rawDeadline) {
+    const date = new Date(task.rawDeadline)
+    if (!Number.isNaN(date.getTime())) return date
   }
-  return task.urgency ?? null
+
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})(?:[,\s]+(\d{2}):(\d{2}))?/.exec(
+      task.deadline || ''
+    )
+
+  if (!match) return null
+
+  const [, year, month, day, hour = '23', minute = '59'] = match
+
+  return new Date(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour),
+    Number(minute)
+  )
+}
+
+function getRelativeLabel(task, now) {
+  const deadline = getDeadlineDate(task)
+  if (!deadline) return 'Terjadwal'
+
+  const today = new Date(now)
+  today.setHours(0, 0, 0, 0)
+
+  const target = new Date(deadline)
+  target.setHours(0, 0, 0, 0)
+
+  const days = Math.round((target - today) / DAY)
+
+  if (days < 0) return 'Terlambat'
+  if (days === 0) return 'Hari ini'
+  if (days === 1) return 'Besok'
+
+  return `${days} hari lagi`
+}
+
+function formatDeadline(task) {
+  const deadline = getDeadlineDate(task)
+  if (!deadline) return task.deadline || 'Belum ada deadline'
+
+  const date = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(deadline)
+
+  return date.replace(', ', ', ')
 }
 
 export default function UpcomingTasks({ tasks = [] }) {
-  const upcoming = tasks.filter(task => !task.completed).slice(0, 4)
+  const upcoming = tasks
+    .filter(task => !(task.completed ?? task.status === 'done'))
+    .slice(0, 4)
+
   const [visibleCount, setVisibleCount] = useState(0)
   const [pulseId, setPulseId] = useState(null)
-  const rowRefs = useRef({})
+  const [now, setNow] = useState(() => Date.now())
 
-  // Animasi muncul bertahap (stagger) menggunakan JS timer
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60 * 1000)
+    return () => clearInterval(timer)
+  }, [])
+
   useEffect(() => {
     setVisibleCount(0)
-    if (upcoming.length === 0) return
+    if (!upcoming.length) return
 
     const timers = upcoming.map((_, idx) =>
-      setTimeout(() => {
-        setVisibleCount(prev => Math.max(prev, idx + 1))
-      }, 70 * (idx + 1))
+      setTimeout(
+        () => setVisibleCount(prev => Math.max(prev, idx + 1)),
+        70 * (idx + 1)
+      )
     )
 
     return () => timers.forEach(clearTimeout)
   }, [upcoming.length, tasks])
 
-  // Denyut halus berkala pada tugas yang mendesak/terlambat menggunakan JS interval
   useEffect(() => {
     const urgentTasks = upcoming.filter(task => {
-      const label = resolveUrgencyLabel(task)
-      return label === 'Terlambat' || label === 'Sangat Mendesak' || label === 'Mendesak'
+      const deadline = getDeadlineDate(task)
+      if (!deadline) return false
+
+      const diff = deadline.getTime() - now
+      return diff >= 0 && diff <= 3 * DAY
     })
 
-    if (urgentTasks.length === 0) return
+    if (!urgentTasks.length) return
 
     let currentIdx = 0
+
     const interval = setInterval(() => {
       const target = urgentTasks[currentIdx % urgentTasks.length]
       setPulseId(target.id)
@@ -70,85 +114,87 @@ export default function UpcomingTasks({ tasks = [] }) {
     }, 2200)
 
     return () => clearInterval(interval)
-  }, [tasks])
-
-  // Efek geser halus mengikuti posisi kursor (JS mouse event)
-  const handleMouseMove = (e, id) => {
-    const el = rowRefs.current[id]
-    if (!el) return
-    const rect = el.getBoundingClientRect()
-    const offsetX = ((e.clientX - rect.left) / rect.width - 0.5) * 8
-    el.style.transform = `translate3d(${offsetX.toFixed(1)}px, -1px, 0)`
-  }
-
-  const handleMouseLeave = id => {
-    const el = rowRefs.current[id]
-    if (!el) return
-    el.style.transform = 'translate3d(0px, 0px, 0)'
-  }
+  }, [tasks, now])
 
   return (
-    <section className="panel upcoming-panel">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="section-title">Pengingat Mendatang</h2>
+    <section className="panel !rounded-[24px] !border-1 !border-[#edcbd9] !bg-white !p-4 shadow-[0_5px_18px_rgba(166,91,129,0.07)] sm:!p-5">
+
+      {/* Header */}
+      <div className="mb-5 flex items-center justify-between gap-2">
+        <h2 className="text-[15px] font-bold tracking-tight text-[#382b37] sm:text-[17px]">
+          Pengingat Mendatang
+        </h2>
       </div>
-      <div className="space-y-1.5">
+
+      {/* Daftar pengingat */}
+      <div className="space-y-2.5">
         {upcoming.map((task, idx) => {
-          const label = resolveUrgencyLabel(task)
           const isVisible = idx < visibleCount
           const isPulsing = pulseId === task.id
-          const indicatorClass = label
-            ? dotClass[label]
-            : priorityClass[task.priority] || ''
+          const label = getRelativeLabel(task, now)
+
+          const isToday = label === 'Hari ini'
+          const isLate = label === 'Terlambat'
 
           return (
             <div
-              ref={node => {
-                rowRefs.current[task.id] = node
-              }}
-              onMouseMove={e => handleMouseMove(e, task.id)}
-              onMouseLeave={() => handleMouseLeave(task.id)}
+              key={task.id}
               style={{
                 opacity: isVisible ? 1 : 0,
-                transform: isVisible ? 'translate3d(0px, 0px, 0)' : 'translate3d(-10px, 6px, 0)',
-                transition: 'opacity 280ms ease-out, transform 280ms ease-out, background-color 180ms ease',
+                transform: isVisible ? 'translateY(0)' : 'translateY(7px)',
+                transition: 'opacity 280ms ease-out, transform 280ms ease-out',
               }}
-              className="reminder-row cursor-default"
-              key={task.id}
+              className={`relative flex min-h-[68px] items-center gap-2.5 overflow-hidden rounded-[18px] border py-3 pl-4 pr-3 sm:pr-4 ${
+                isToday
+                  ? 'border-[#ead0dc] bg-[#fff4f8]'
+                  : 'border-[#eadce4] bg-[#fffdfd]'
+              }`}
             >
               <span
-                style={{
-                  transform: isPulsing ? 'scale(1.45)' : 'scale(1)',
-                  transition: 'transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1)',
-                }}
-                className={`reminder-dot ${indicatorClass}`}
+                className={`absolute bottom-0 left-0 top-0 w-[5px] rounded-l-full ${
+                  isLate
+                    ? 'bg-[#991b1b]'
+                    : isToday
+                      ? 'bg-[#b83270]'
+                      : 'bg-[#d99ab7]'
+                }`}
               />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[10px] font-medium text-[#44364d]">
+
+              <div className="min-w-0 flex-1 pl-1">
+                <p className="truncate text-[11px] font-semibold leading-snug text-[#392c37] sm:text-xs">
                   {task.title}
                 </p>
-                <p className="mt-0.5 text-[8px] text-[#887b91]">
-                  {task.deadline}
+
+                <p className="mt-1 text-[9px] leading-snug text-[#887783] sm:text-[10px]">
+                  {formatDeadline(task)}
                 </p>
               </div>
-              {label && (
-                <span
-                  style={{
-                    transform: isPulsing ? 'scale(1.06)' : 'scale(1)',
-                    transition: 'transform 220ms ease',
-                  }}
-                  className={`rounded-full px-2 py-0.5 text-[8px] font-medium ${urgencyStyle[label]}`}
-                >
-                  {label}
-                </span>
-              )}
+
+              <span
+                style={{
+                  transform: isPulsing ? 'scale(1.05)' : 'scale(1)',
+                  transition: 'transform 220ms ease',
+                }}
+                className={`flex-none rounded-full px-2.5 py-1 text-[9px] font-semibold sm:text-[10px] ${
+                  isLate
+                    ? 'bg-[#fee2e2] text-[#991b1b]'
+                    : isToday
+                      ? 'bg-[#b83270] text-white'
+                      : 'bg-[#fbe8f1] text-[#a8326c]'
+                }`}
+              >
+                {label}
+              </span>
             </div>
           )
         })}
+
         {upcoming.length === 0 && (
-          <p className="py-6 text-center text-xs text-[#887b91]">
-            Tidak ada pengingat saat ini.
-          </p>
+          <div className="rounded-[18px] border border-dashed border-[#e8cbd8] py-7 text-center">
+            <p className="text-[10px] text-[#887783]">
+              Tidak ada pengingat saat ini.
+            </p>
+          </div>
         )}
       </div>
     </section>

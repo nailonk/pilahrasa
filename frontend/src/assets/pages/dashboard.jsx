@@ -1,6 +1,6 @@
+
 import { useMemo } from 'react'
 import {
-  ClipboardList,
   CircleCheck,
   CalendarClock,
   Clock,
@@ -29,7 +29,9 @@ function getTaskDurationMinutes(task) {
     if (match) {
       const num = Number(match[1])
       if (!Number.isNaN(num) && num >= 0) {
-        return /jam|hour/i.test(task.duration) ? Math.round(num * 60) : Math.round(num)
+        return /jam|hour/i.test(task.duration)
+          ? Math.round(num * 60)
+          : Math.round(num)
       }
     }
   }
@@ -49,13 +51,20 @@ export default function Dashboard({
   onToggleTask,
   onNavigateToTodo,
   onOpenAddForm,
+  onNavigateToPomodoro,
 }) {
   const completed = useMemo(
-    () => tasks.filter(task => task.completed ?? task.status === 'done').length,
+    () => tasks.filter(
+      task => task.completed ?? task.status === 'done'
+    ).length,
     [tasks]
   )
 
   const pending = tasks.length - completed
+
+  const progress = tasks.length > 0
+    ? Math.round((completed / tasks.length) * 100)
+    : 0
 
   const totalDurationLabel = useMemo(() => {
     const totalMinutes = tasks.reduce(
@@ -74,52 +83,52 @@ export default function Dashboard({
 
   return (
     <main className="page-content">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[25px] font-bold tracking-tight text-[#3d3047]">
-            Selamat pagi!
-          </h1>
-          <p className="text-[13px] text-[#887b91]">
-            Mari buat hari ini lebih produktif.
-          </p>
-        </div>
 
-        <div className="date-chip">
-          <CalendarDays size={11} />
+      {/* Header Dashboard */}
+      <div className="mb-5">
+        <div className="mb-4 flex items-center gap-2 rounded-full border border-[#f3c4d9] bg-[#fdf2f7] px-3 py-2 text-[11px] font-semibold text-[#a52b64] w-fit">
+          <CalendarDays size={16} />
           {dateLabel}
         </div>
+
+        <h1 className="text-[25px] font-bold tracking-tight text-[#3d3047]">
+          Hallo
+        </h1>
+
+        <p className="mt-1 text-[13px] text-[#887b91]">
+          {pending > 0
+            ? `Masih ada ${pending} tugas menunggu. Satu sesi fokus dulu, pelan-pelan beres.`
+            : 'Semua tugas sudah selesai. Pertahankan produktivitasmu!'}
+        </p>
       </div>
 
-      <div className="mb-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard
-          icon={ClipboardList}
-          value={tasks.length}
-          label="Total Tugas"
-          tone="stat-pink"
-        />
+      {/* Ringkasan Dashboard */}
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
 
         <StatCard
           icon={CircleCheck}
-          value={completed}
-          label="Tugas Selesai"
-          tone="stat-green"
+          value={`${progress}%`}
+          label={`Progres (${completed}/${tasks.length})`}
+          tone="stat-pink"
         />
 
         <StatCard
           icon={CalendarClock}
           value={pending}
-          label="Tugas Tertunda"
+          label="Tertunda"
           tone="stat-orange"
         />
 
         <StatCard
           icon={Clock}
           value={totalDurationLabel}
-          label="Total Waktu Fokus"
+          label="Total Fokus"
           tone="stat-purple"
         />
+
       </div>
 
+      {/* Konten Dashboard */}
       <div className="dashboard-grid">
         <TaskList
           tasks={tasks}
@@ -133,7 +142,7 @@ export default function Dashboard({
           onViewAll={onNavigateToTodo}
         />
 
-        <PomodoroTimer />
+        <PomodoroTimer onNavigateToPomodoro={() => onNavigateToPomodoro()} />
         <ProductivityChart />
       </div>
     </main>

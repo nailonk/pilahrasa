@@ -659,6 +659,9 @@ export default function App() {
             onOpenAddForm={() =>
               setActivePage('To-Do List')
             }
+             onNavigateToPomodoro={() =>
+              setActivePage('Pomodoro')
+            }
           />
         ) : activePage === 'To-Do List' ? (
          <TodoListPage

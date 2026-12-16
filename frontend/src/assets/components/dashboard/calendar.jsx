@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 
 export default function CalendarPanel() {
@@ -19,6 +20,7 @@ export default function CalendarPanel() {
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
   ];
+
   const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
   const year = currentDate.getFullYear();
@@ -38,141 +40,190 @@ export default function CalendarPanel() {
   };
 
   const calendarCells = [];
+
   for (let i = 0; i < firstDayOfMonth; i++) {
     calendarCells.push(null);
   }
+
   for (let day = 1; day <= daysInMonth; day++) {
     calendarCells.push(day);
   }
 
   const today = new Date();
-  const isCurrentMonth = today.getFullYear() === year && today.getMonth() === month;
+  const isCurrentMonth =
+    today.getFullYear() === year && today.getMonth() === month;
 
   return (
-    <section className="panel productivity-panel">
+    <section className="w-full rounded-[24px] border border-[#f3c4d9] bg-white p-5 shadow-[0_3px_0_rgba(184,50,112,0.10)] sm:p-6">
+
       {/* Header Kalender */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h2 className="section-title">Kalender Saya</h2>
-          <span className="score-pill">
+      <div className="mb-5 flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-[17px] font-bold text-[#3d3047] sm:text-[19px]">
+            Kalender Saya
+          </h2>
+
+          <span className="rounded-full bg-[#fce7f0] px-3 py-1 text-[10px] font-semibold text-[#a52b64] sm:text-[11px]">
             {monthNames[month]} {year}
           </span>
         </div>
 
-        {/* Tombol Navigasi Bulan (Kiri & Kanan Saja) */}
-        <div className="period-switch flex items-center gap-1">
+        {/* Navigasi Bulan */}
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={handlePrevMonth}
-            className="period-active px-2 py-0.5 text-xs hover:text-[#3d3047]"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#f3d6e3] text-[17px] text-[#76566a] transition hover:bg-[#fce7f0]"
             title="Bulan Sebelumnya"
           >
-            &lt;
+            ‹
           </button>
+
           <button
             type="button"
             onClick={handleNextMonth}
-            className="px-2 py-0.5 text-xs hover:text-[#3d3047]"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#f3d6e3] text-[17px] text-[#76566a] transition hover:bg-[#fce7f0]"
             title="Bulan Berikutnya"
           >
-            &gt;
+            ›
           </button>
         </div>
       </div>
 
-      {/* Grid Hari & Tanggal */}
-      <div className="mt-4">
-        <div className="mb-1.5 grid grid-cols-7 text-center text-[10px] font-medium text-[#887b91]">
-          {dayNames.map((day) => (
-            <div key={day}>{day}</div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-7 gap-1 text-center text-xs">
-          {calendarCells.map((day, index) => {
-            if (!day) {
-              return <div key={`empty-${index}`} className="h-8" />;
-            }
-
-            const isToday = isCurrentMonth && day === today.getDate();
-            const isSelected = day === selectedDate;
-            const dayEvents = events[day] || [];
-            const hasEvents = dayEvents.length > 0;
-
-            return (
-              <div key={day} className="group relative">
-                <button
-                  type="button"
-                  onClick={() => setSelectedDate(day)}
-                  className={`relative flex h-8 w-full flex-col items-center justify-center rounded-lg transition-colors
-                    ${isSelected ? 'bg-[#3d3047] font-semibold text-white' : 'text-[#3d3047] hover:bg-[#f4eaf1]'}
-                    ${isToday && !isSelected ? 'border border-[#efa0c5] font-semibold' : ''}
-                  `}
-                >
-                  <span>{day}</span>
-                  {/* Titik indikator jadwal */}
-                  {hasEvents && (
-                    <div className="mt-0.5 flex gap-0.5">
-                      {dayEvents.map((ev, idx) => (
-                        <span
-                          key={idx}
-                          className={`h-1 w-1 rounded-full ${isSelected ? 'bg-[#efa0c5]' : ev.color}`}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </button>
-
-                {/* POPUP SAAT HOVER (Kursor di atas tanggal) */}
-                {hasEvents && (
-                  <div className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 hidden w-44 -translate-x-1/2 rounded-xl border border-[#f4eaf1] bg-white p-2.5 text-left shadow-lg group-hover:block">
-                    <div className="mb-1.5 border-b border-[#f4eaf1] pb-1 text-[10px] font-bold text-[#3d3047]">
-                      {day} {monthNames[month]} {year}
-                    </div>
-                    <ul className="space-y-1.5">
-                      {dayEvents.map((ev, idx) => (
-                        <li key={idx} className="flex items-start gap-1.5 text-[10px] leading-tight text-[#3d3047]">
-                          <span className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${ev.color}`} />
-                          <div>
-                            <p className="font-medium">{ev.title}</p>
-                            {ev.time && <p className="text-[9px] text-[#887b91]">Pukul {ev.time}</p>}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                    {/* Panah kecil di bawah popup */}
-                    <div className="absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-b border-r border-[#f4eaf1] bg-white" />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+      {/* Nama Hari */}
+      <div className="mb-2 grid grid-cols-7 text-center">
+        {dayNames.map((day) => (
+          <div
+            key={day}
+            className="py-2 text-[10px] font-semibold text-[#887b91] sm:text-[11px]"
+          >
+            {day}
+          </div>
+        ))}
       </div>
 
-      {/* Keterangan Agenda & Legenda */}
-      <div className="mt-3 border-t border-[#f4eaf1] pt-2">
+      {/* Grid Tanggal */}
+      <div className="grid grid-cols-7 gap-y-2 text-center">
+        {calendarCells.map((day, index) => {
+          if (!day) {
+            return <div key={`empty-${index}`} className="h-12 sm:h-14" />;
+          }
+
+          const isToday = isCurrentMonth && day === today.getDate();
+          const isSelected = day === selectedDate;
+          const dayEvents = events[day] || [];
+          const hasEvents = dayEvents.length > 0;
+
+          return (
+            <div key={day} className="group relative flex justify-center">
+              <button
+                type="button"
+                onClick={() => setSelectedDate(day)}
+                className={`
+                  relative flex h-11 w-full max-w-[58px] flex-col
+                  items-center justify-center rounded-xl
+                  text-[12px] transition-colors sm:h-12 sm:text-[13px]
+                  ${
+                    isSelected
+                      ? 'bg-[#b83270] font-semibold text-white'
+                      : 'text-[#3d3047] hover:bg-[#fce7f0]'
+                  }
+                  ${
+                    isToday && !isSelected
+                      ? 'border border-[#efa0c5] font-semibold'
+                      : ''
+                  }
+                `}
+              >
+                <span>{day}</span>
+
+                {/* Titik Indikator Jadwal */}
+                {hasEvents && (
+                  <div className="mt-0.5 flex gap-0.5">
+                    {dayEvents.map((ev, idx) => (
+                      <span
+                        key={idx}
+                        className={`h-1 w-1 rounded-full ${
+                          isSelected ? 'bg-white' : ev.color
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
+              </button>
+
+              {/* Popup Agenda Saat Hover */}
+              {hasEvents && (
+                <div className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-44 -translate-x-1/2 rounded-xl border border-[#f4eaf1] bg-white p-2.5 text-left shadow-lg group-hover:block">
+                  <div className="mb-1.5 border-b border-[#f4eaf1] pb-1 text-[10px] font-bold text-[#3d3047]">
+                    {day} {monthNames[month]} {year}
+                  </div>
+
+                  <ul className="space-y-1.5">
+                    {dayEvents.map((ev, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-1.5 text-[10px] leading-tight text-[#3d3047]"
+                      >
+                        <span
+                          className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${ev.color}`}
+                        />
+
+                        <div>
+                          <p className="font-medium">{ev.title}</p>
+                          {ev.time && (
+                            <p className="text-[9px] text-[#887b91]">
+                              Pukul {ev.time}
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-b border-r border-[#f4eaf1] bg-white" />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Informasi Agenda */}
+      <div className="mt-5 border-t border-[#f4eaf1] pt-3">
         {selectedDate && events[selectedDate] ? (
-          <div className="mb-2 flex flex-wrap items-center justify-center gap-2 text-[10px] text-[#3d3047]">
-            <span className="font-semibold">Tgl {selectedDate}:</span>
+          <div className="mb-3 flex flex-wrap items-center justify-center gap-2 text-[10px] text-[#3d3047]">
+            <span className="font-semibold">
+              Tgl {selectedDate}:
+            </span>
+
             {events[selectedDate].map((ev, i) => (
-              <span key={i} className="rounded-full bg-[#f4eaf1] px-2 py-0.5">
+              <span
+                key={i}
+                className="rounded-full bg-[#fce7f0] px-2.5 py-1"
+              >
                 {ev.title}
               </span>
             ))}
           </div>
         ) : (
-          <p className="mb-2 text-center text-[10px] text-[#887b91]">
-            {selectedDate ? `Tidak ada jadwal pada tanggal ${selectedDate}` : 'Arahkan kursor atau klik tanggal untuk melihat jadwal'}
+          <p className="mb-3 text-center text-[10px] text-[#887b91]">
+            {selectedDate
+              ? `Tidak ada jadwal pada tanggal ${selectedDate}`
+              : 'Arahkan kursor atau klik tanggal untuk melihat jadwal'}
           </p>
         )}
 
-        <div className="flex items-center justify-center gap-4 text-[8px] text-[#887b91]">
+        {/* Legenda */}
+        <div className="flex flex-wrap items-center justify-center gap-4 text-[9px] text-[#887b91]">
           <span className="inline-flex items-center gap-1.5">
-            <i className="legend-dot bg-[#efa0c5]" /> Tugas / Deadline
+            <i className="h-2 w-2 rounded-full bg-[#efa0c5]" />
+            Tugas / Deadline
           </span>
+
           <span className="inline-flex items-center gap-1.5">
-            <i className="legend-dot bg-[#c9b2e9]" /> Sesi Fokus / Meeting
+            <i className="h-2 w-2 rounded-full bg-[#c9b2e9]" />
+            Sesi Fokus / Meeting
           </span>
         </div>
       </div>
