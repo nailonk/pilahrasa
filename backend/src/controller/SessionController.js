@@ -1,4 +1,5 @@
 import pool from '../config/db.js';
+import { createNotification } from '../services/NotificationService.js';
 
 // Validasi UUID umum (semua versi)
 const uuidRegex =
@@ -241,6 +242,7 @@ export const getActiveSession = async (req, res) => {
 
 
 // Selesaikan atau batalkan sesi
+
 export const finishSession = async (req, res) => {
   try {
     const userId = req.user.id;
@@ -248,7 +250,9 @@ export const finishSession = async (req, res) => {
     const { status = 'completed' } = req.body;
 
     if (!uuidRegex.test(id)) {
-      return res.status(400).json({ message: 'Format id sesi tidak valid' });
+      return res.status(400).json({
+        message: 'Format id sesi tidak valid',
+      });
     }
 
     if (!['completed', 'cancelled'].includes(status)) {
@@ -257,7 +261,7 @@ export const finishSession = async (req, res) => {
       });
     }
 
-    // Dibatalkan -> hapus barisnya
+    // Sesi dibatalkan: tetap hapus seperti perilaku sebelumnya.
     if (status === 'cancelled') {
       const del = await pool.query(
         `DELETE FROM focus_sessions
@@ -267,35 +271,70 @@ export const finishSession = async (req, res) => {
       );
 
       if (del.rowCount === 0) {
-        return res.status(404).json({ message: 'Sesi tidak ditemukan' });
+        return res.status(404).json({
+          message: 'Sesi tidak ditemukan',
+        });
       }
 
-      return res.json({ message: 'Sesi dibatalkan', data: del.rows[0] });
+      return res.json({
+        message: 'Sesi dibatalkan',
+        data: del.rows[0],
+      });
     }
 
-    // Selesai -> isi ended_at
+    // Hanya sesi yang belum selesai yang boleh diproses.
     const result = await pool.query(
       `UPDATE focus_sessions
        SET ended_at = NOW()
-       WHERE id = $1 AND user_id = $2
+       WHERE id = $1
+         AND user_id = $2
+         AND ended_at IS NULL
        RETURNING *`,
       [id, userId]
     );
 
     if (result.rowCount === 0) {
-      return res.status(404).json({ message: 'Sesi tidak ditemukan' });
+      return res.status(404).json({
+        message: 'Sesi tidak ditemukan atau sudah selesai',
+      });
     }
 
     const session = result.rows[0];
 
-    // Sesi fokus selesai -> tugas otomatis jadi 'done'
+    // Fokus selesai: ubah tugas menjadi done.
     if (session.session_type === 'focus' && session.task_id) {
-      await pool.query(
+      const taskResult = await pool.query(
         `UPDATE tasks
          SET status = 'done', updated_at = NOW()
-         WHERE id = $1 AND user_id = $2`,
+         WHERE id = $1
+           AND user_id = $2
+           AND status IS DISTINCT FROM 'done'
+         RETURNING id, title`,
         [session.task_id, userId]
       );
+
+      // Notifikasi hanya jika tugas benar-benar baru berubah menjadi done.
+      if (taskResult.rowCount > 0) {
+        const task = taskResult.rows[0];
+
+        try {
+          await createNotification({
+            userId,
+            title: 'Yeay, tugas selesai! 🎉',
+            message: `Kamu berhasil menyelesaikan "${task.title}". Kerja bagus, jangan lupa istirahat ya!`,
+            type: 'task_completed',
+            url: '/',
+            dedupeKey: `task_completed:${task.id}:${session.id}`,
+            sendPush: false,
+          });
+        } catch (notificationError) {
+          // Kegagalan notifikasi tidak membatalkan penyelesaian sesi.
+          console.error(
+            'TASK COMPLETION NOTIFICATION ERROR:',
+            notificationError
+          );
+        }
+      }
     }
 
     return res.json({
@@ -304,12 +343,14 @@ export const finishSession = async (req, res) => {
     });
   } catch (err) {
     console.error(err);
+
     return res.status(500).json({
       message: 'Gagal memperbarui sesi',
       error: err.message,
     });
   }
 };
+
 
 // Ambil riwayat sesi fokus
 export const getSessionHistory = async (req, res) => {

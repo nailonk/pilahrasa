@@ -7,6 +7,7 @@ import {
   deleteTask,
 } from '../controller/TaskController.js';
 
+
 import { verifySupabaseToken } from '../middleware/verifySupabaseToken.js';
 
 const router = express.Router();

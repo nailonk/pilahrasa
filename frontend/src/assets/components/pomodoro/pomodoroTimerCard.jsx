@@ -130,6 +130,28 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
     setPopupBanner({ title, message, tone })
   }, [])
 
+  const sendPomodoroEvent = useCallback(
+  async (sessionId, event, segmentIndex, durationMinutes) => {
+    if (!sessionId) return
+
+    try {
+      await apiFetch('/notification/pomodoro-event', {
+        method: 'POST',
+        body: JSON.stringify({
+          session_id: sessionId,
+          event,
+          segment_index: segmentIndex,
+          duration_minutes: durationMinutes,
+        }),
+      })
+    } catch (err) {
+      // Kegagalan notifikasi tidak menghentikan timer.
+      console.error('POMODORO NOTIFICATION ERROR:', err)
+    }
+  },
+  []
+)
+
   useEffect(() => {
     if (!popupBanner) return undefined
     const autoClose = setTimeout(() => {
@@ -219,6 +241,8 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
   // Segmen habis -> lanjut otomatis ke segmen berikutnya
   useEffect(() => {
     if (!isRunning || timeLeft !== 0 || !currentSeg) return
+    // Simpan ID sesi sebelum kemungkinan sesi ditutup.
+const sessionIdForEvents = sessionIdRef.current
 
     const hasLaterFocus = timeline.slice(segIndex + 1).some((s) => s.type === 'focus')
 
@@ -254,19 +278,6 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
       setSegIndex(next)
       setTimeLeft(secs)
 
-      if (nextSeg.type === 'short_break' || nextSeg.type === 'long_break') {
-        triggerPopup(
-          nextSeg.type === 'long_break' ? 'Saatnya Istirahat Panjang!' : 'Saatnya Istirahat Pendek!',
-          `Ambil jeda selama ${nextSeg.durationMinutes} menit sebelum lanjut.`,
-          'break'
-        )
-      } else {
-        triggerPopup(
-          'Kembali Fokus!',
-          `Segmen fokus ${nextSeg.durationMinutes} menit baru saja dimulai.`,
-          'focus'
-        )
-      }
     } else {
       // Semua selesai (termasuk istirahat panjang)
       setIsRunning(false)

@@ -13,6 +13,8 @@ import {
   deleteGoogleCalendarEvent,
 } from '../services/GoogleCalendarService.js';
 
+import { createNotification } from '../services/NotificationService.js';
+
 const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -65,11 +67,69 @@ const syncAndGetTask = async (userId, taskId) => {
   };
 };
 
+const notifyTaskCompleted = async (userId, task) => {
+  try {
+    await createNotification({
+      userId,
+      title: 'Kerja bagus! 🎉',
+      message: `Kamu berhasil menyelesaikan tugas "${task.title}". Satu langkah lebih dekat dengan targetmu!`,
+      type: 'productivity',
+      url: '/',
+      sendPush: true,
+      dedupeKey: `task_completed:${task.id}`,
+    });
+  } catch (error) {
+    console.error(
+      'TASK COMPLETED NOTIFICATION ERROR:',
+      error
+    );
+  }
+};
+
+const notifyProductivityMilestone = async (userId) => {
+  try {
+    const today = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+
+    const result = await pool.query(
+      `SELECT COUNT(*)::int AS total
+       FROM tasks
+       WHERE user_id = $1
+         AND status = 'done'
+         AND (updated_at AT TIME ZONE 'Asia/Jakarta')::date = $2::date`,
+      [userId, today]
+    );
+
+    const completedTasks = result.rows[0].total;
+
+    if (completedTasks >= 3) {
+      await createNotification({
+        userId,
+        title: 'Produktif banget hari ini! 🚀',
+        message:
+          'Kamu sudah menyelesaikan 3 tugas hari ini. Pertahankan semangatmu!',
+        type: 'productivity',
+        url: '/',
+        sendPush: true,
+        dedupeKey: `productivity_milestone:3:${today}`,
+      });
+    }
+  } catch (error) {
+    console.error(
+      'PRODUCTIVITY MILESTONE NOTIFICATION ERROR:',
+      error
+    );
+  }
+};
+
 export const addTask = async (req, res) => {
   try {
     const userId = req.user.id;
 
-    // 1. Validasi input
     const { error, value } = addTaskSchema.validate(req.body, {
       abortEarly: true,
       stripUnknown: true,
@@ -81,7 +141,6 @@ export const addTask = async (req, res) => {
       });
     }
 
-    // 2. Parsing deadline
     const {
       value: parsedDeadline,
       error: deadlineError,
@@ -96,13 +155,11 @@ export const addTask = async (req, res) => {
       });
     }
 
-    // 3. Konversi durasi menjadi menit
     const parsedDuration = toMinutes(
       value.duration_task,
       value.duration_unit
     );
 
-    // 4. Simpan tugas ke database
     const result = await pool.query(
       `INSERT INTO tasks (
         user_id,
@@ -125,10 +182,8 @@ export const addTask = async (req, res) => {
       ]
     );
 
-    // Simpan hasil INSERT sebagai data cadangan.
     const insertedTask = result.rows[0];
 
-    // 5. Sinkronisasi Google Calendar secara terpisah.
     let syncResult = {
       success: false,
       message: 'Sinkronisasi Google Calendar belum dilakukan.',
@@ -151,8 +206,6 @@ export const addTask = async (req, res) => {
       };
     }
 
-    // 6. Ambil data terbaru setelah sinkronisasi.
-    // Jika SELECT gagal, gunakan hasil INSERT sebelumnya.
     let finalTask = insertedTask;
 
     try {
@@ -173,13 +226,11 @@ export const addTask = async (req, res) => {
       );
     }
 
-    // 7. Tugas tetap dianggap berhasil disimpan.
     return res.status(201).json({
       message: 'Tugas berhasil ditambahkan',
       data: finalTask,
       calendarSync: syncResult,
     });
-
   } catch (err) {
     console.error('ADD TASK ERROR:', err);
 
@@ -189,10 +240,6 @@ export const addTask = async (req, res) => {
     });
   }
 };
-
-// ==========================================
-// GET ALL TASKS
-// ==========================================
 
 export const getTasks = async (req, res) => {
   try {
@@ -241,7 +288,7 @@ export const getTasks = async (req, res) => {
       data: result.rows,
     });
   } catch (err) {
-    console.error(err);
+    console.error('GET TASKS ERROR:', err);
 
     return res.status(500).json({
       message: 'Gagal mengambil daftar tugas',
@@ -250,10 +297,6 @@ export const getTasks = async (req, res) => {
   }
 };
 
-// ==========================================
-// UPDATE TASK STATUS
-// ==========================================
-
 
 export const updateTaskStatus = async (req, res) => {
   try {
@@ -261,15 +304,47 @@ export const updateTaskStatus = async (req, res) => {
     const { id } = req.params;
     const { status } = req.body;
 
+    console.log('TOGGLE TASK REQUEST:', {
+      id,
+      status,
+      userId,
+    });
+
+    // Validasi ID
+    if (!uuidRegex.test(id)) {
+      return res.status(400).json({
+        message: 'Format id tugas tidak valid',
+      });
+    }
+
+    // Validasi status
     if (!['pending', 'done'].includes(status)) {
       return res.status(400).json({
         message: "Status hanya boleh 'pending' atau 'done'",
       });
     }
 
+    // Periksa kepemilikan tugas
+    const existingResult = await pool.query(
+      `SELECT *
+       FROM tasks
+       WHERE id = $1 AND user_id = $2`,
+      [id, userId]
+    );
+
+    if (existingResult.rowCount === 0) {
+      return res.status(404).json({
+        message: 'Tugas tidak ditemukan',
+      });
+    }
+
+    const previousTask = existingResult.rows[0];
+
+    // Update status di database
     const result = await pool.query(
       `UPDATE tasks
-       SET status = $1, updated_at = NOW()
+       SET status = $1,
+           updated_at = NOW()
        WHERE id = $2 AND user_id = $3
        RETURNING *`,
       [status, id, userId]
@@ -281,30 +356,83 @@ export const updateTaskStatus = async (req, res) => {
       });
     }
 
-    const { task, syncResult } = await syncAndGetTask(
-      userId,
-      id
-    );
+    let updatedTask = result.rows[0];
 
-    return res.json({
-      message: 'Status tugas diperbarui',
-      data: task,
+    console.log('TASK STATUS UPDATED:', {
+      id,
+      status: updatedTask.status,
+    });
+
+    // Notifikasi hanya ketika tugas berubah menjadi selesai
+    if (
+      previousTask.status !== 'done' &&
+      updatedTask.status === 'done'
+    ) {
+      await notifyTaskCompleted(userId, updatedTask);
+      await notifyProductivityMilestone(userId);
+    }
+
+    // Sinkronisasi Google Calendar bersifat best-effort.
+    // Kegagalannya tidak boleh membatalkan update tugas.
+    let syncResult = {
+      success: false,
+      message: 'Sinkronisasi Google Calendar belum dilakukan.',
+    };
+
+    try {
+      syncResult = await syncTaskToGoogleCalendar(
+        userId,
+        id
+      );
+
+      console.log('TASK CALENDAR SYNC:', syncResult);
+    } catch (syncError) {
+      console.error(
+        'TOGGLE TASK CALENDAR SYNC ERROR:',
+        syncError
+      );
+
+      syncResult = {
+        success: false,
+        message: syncError.message,
+      };
+    }
+
+    // Ambil data terbaru setelah proses sinkronisasi
+    try {
+      const latestResult = await pool.query(
+        `SELECT *
+         FROM tasks
+         WHERE id = $1 AND user_id = $2`,
+        [id, userId]
+      );
+
+      if (latestResult.rowCount > 0) {
+        updatedTask = latestResult.rows[0];
+      }
+    } catch (selectError) {
+      console.error(
+        'TOGGLE TASK FETCH ERROR:',
+        selectError
+      );
+    }
+
+    return res.status(200).json({
+      message: 'Status tugas berhasil diperbarui',
+      data: updatedTask,
       calendarSync: syncResult,
     });
+
   } catch (err) {
     console.error('UPDATE TASK STATUS ERROR:', err);
 
     return res.status(500).json({
-      message: 'Gagal memperbarui status',
+      message: 'Gagal memperbarui status tugas',
       error: err.message,
     });
   }
 };
 
-
-// ==========================================
-// UPDATE TASK
-// ==========================================
 
 export const updateTask = async (req, res) => {
   try {
@@ -331,7 +459,6 @@ export const updateTask = async (req, res) => {
       });
     }
 
-    // Pastikan task milik pengguna yang sedang login.
     const existingResult = await pool.query(
       `SELECT *
        FROM tasks
@@ -420,6 +547,12 @@ export const updateTask = async (req, res) => {
     }
 
     if (value.status !== undefined) {
+      if (!['pending', 'done'].includes(value.status)) {
+        return res.status(400).json({
+          message: "Status hanya boleh 'pending' atau 'done'",
+        });
+      }
+
       values.push(value.status);
       updates.push(`status = $${values.length}`);
     }
@@ -447,6 +580,14 @@ export const updateTask = async (req, res) => {
       });
     }
 
+    if (
+      existingTask.status !== 'done' &&
+      result.rows[0].status === 'done'
+    ) {
+      await notifyTaskCompleted(userId, result.rows[0]);
+      await notifyProductivityMilestone(userId);
+    }
+
     const { task, syncResult } = await syncAndGetTask(
       userId,
       id
@@ -458,7 +599,7 @@ export const updateTask = async (req, res) => {
       calendarSync: syncResult,
     });
   } catch (err) {
-    console.error(err);
+    console.error('UPDATE TASK ERROR:', err);
 
     return res.status(500).json({
       message: 'Gagal memperbarui tugas',
@@ -466,10 +607,6 @@ export const updateTask = async (req, res) => {
     });
   }
 };
-
-// ==========================================
-// DELETE TASK
-// ==========================================
 
 export const deleteTask = async (req, res) => {
   try {
@@ -528,7 +665,7 @@ export const deleteTask = async (req, res) => {
       calendarSync,
     });
   } catch (err) {
-    console.error(err);
+    console.error('DELETE TASK ERROR:', err);
 
     return res.status(500).json({
       message: 'Gagal menghapus tugas',

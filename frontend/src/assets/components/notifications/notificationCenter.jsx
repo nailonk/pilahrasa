@@ -47,7 +47,10 @@ export default function NotificationCenter() {
   const [browserLoading, setBrowserLoading] = useState(false);
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [browserError, setBrowserError] = useState('');
-  const [testPushLoading, setTestPushLoading] = useState(false);
+
+  // Status penghapusan semua notifikasi
+  const [deleteAllLoading, setDeleteAllLoading] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   // Mengambil jumlah notifikasi belum dibaca
   const fetchUnreadCount = async () => {
@@ -78,30 +81,6 @@ export default function NotificationCenter() {
       );
     } finally {
       setLoading(false);
-    }
-  };
-
-  // Mengirim notifikasi percobaan
-  const handleTestPush = async () => {
-    try {
-      setTestPushLoading(true);
-      setBrowserError('');
-
-      await apiFetch('/notification/test-push', {
-        method: 'POST',
-      });
-
-      await fetchNotifications();
-      await fetchUnreadCount();
-
-    } catch (err) {
-      console.error('TEST PUSH ERROR:', err);
-
-      setBrowserError(
-        err.message || 'Gagal mengirim notifikasi percobaan.'
-      );
-    } finally {
-      setTestPushLoading(false);
     }
   };
 
@@ -162,7 +141,8 @@ export default function NotificationCenter() {
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey),
+          applicationServerKey:
+            urlBase64ToUint8Array(publicKey),
         });
       }
 
@@ -175,8 +155,9 @@ export default function NotificationCenter() {
       setPushSubscribed(true);
       setBrowserError('');
 
-      console.log('Push subscription berhasil disimpan.');
-
+      console.log(
+        'Push subscription berhasil disimpan.'
+      );
     } catch (err) {
       console.error(
         'ENABLE PUSH NOTIFICATION ERROR:',
@@ -259,7 +240,9 @@ export default function NotificationCenter() {
         Math.max(0, prev - 1)
       );
     } catch (err) {
-      setError(err.message);
+      setError(
+        err.message || 'Gagal memperbarui notifikasi.'
+      );
     }
   };
 
@@ -279,11 +262,13 @@ export default function NotificationCenter() {
 
       setUnreadCount(0);
     } catch (err) {
-      setError(err.message);
+      setError(
+        err.message || 'Gagal menandai semua notifikasi.'
+      );
     }
   };
 
-  // Hapus notifikasi
+  // Hapus satu notifikasi
   const handleDelete = async (id) => {
     try {
       const target = notifications.find(
@@ -304,7 +289,31 @@ export default function NotificationCenter() {
         );
       }
     } catch (err) {
-      setError(err.message);
+      setError(
+        err.message || 'Gagal menghapus notifikasi.'
+      );
+    }
+  };
+
+  // Hapus semua notifikasi
+  const handleDeleteAll = async () => {
+    try {
+      setDeleteAllLoading(true);
+      setError('');
+
+      await apiFetch('/notification/delete-all', {
+        method: 'DELETE',
+      });
+
+      setNotifications([]);
+      setUnreadCount(0);
+      setShowDeleteConfirm(false);
+    } catch (err) {
+      setError(
+        err.message || 'Gagal menghapus semua notifikasi.'
+      );
+    } finally {
+      setDeleteAllLoading(false);
     }
   };
 
@@ -375,16 +384,6 @@ export default function NotificationCenter() {
               </div>
 
               <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                {/* TOMBOL TES PUSH */}
-                <button
-                  type="button"
-                  onClick={handleTestPush}
-                  disabled={testPushLoading}
-                  className="rounded-lg bg-pink-50 px-3 py-2 text-[10px] font-semibold text-pink-600 transition hover:bg-pink-100 disabled:cursor-wait disabled:opacity-50"
-                >
-                  {testPushLoading ? 'Mengirim...' : 'Tes Push'}
-                </button>
-
                 {/* AKTIFKAN NOTIFIKASI BROWSER */}
                 <button
                   type="button"
@@ -416,6 +415,20 @@ export default function NotificationCenter() {
                   </button>
                 )}
 
+                {/* HAPUS SEMUA */}
+                {notifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowDeleteConfirm(true)}
+                    disabled={deleteAllLoading}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-[#b5a8ba] transition hover:bg-red-50 hover:text-red-500 disabled:opacity-50"
+                    title="Hapus semua notifikasi"
+                    aria-label="Hapus semua notifikasi"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
+
                 {/* TUTUP PANEL */}
                 <button
                   type="button"
@@ -437,25 +450,30 @@ export default function NotificationCenter() {
               </div>
             )}
 
+            {/* STATUS BROWSER */}
+            {browserPermission === 'denied' && (
+              <div className="border-b border-amber-100 bg-amber-50 px-4 py-2">
+                <p className="text-xs text-amber-700">
+                  Izin notifikasi browser sedang diblokir.
+                  Ubah izin melalui pengaturan situs di browser.
+                </p>
+              </div>
+            )}
+
+            {/* ERROR OPERASI NOTIFIKASI */}
+            {error && (
+              <div className="border-b border-red-100 bg-red-50 px-4 py-2">
+                <p className="break-words text-xs text-red-500">
+                  {error}
+                </p>
+              </div>
+            )}
+
             {/* DAFTAR NOTIFIKASI */}
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
               {loading ? (
                 <div className="px-4 py-10 text-center text-xs text-[#9b8ba2]">
                   Memuat notifikasi...
-                </div>
-              ) : error ? (
-                <div className="px-4 py-8 text-center">
-                  <p className="break-words text-xs text-red-500">
-                    {error}
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={fetchNotifications}
-                    className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold text-pink-500 hover:bg-pink-50"
-                  >
-                    Coba lagi
-                  </button>
                 </div>
               ) : notifications.length === 0 ? (
                 <div className="flex flex-col items-center px-4 py-10 text-center">
@@ -527,7 +545,9 @@ export default function NotificationCenter() {
 
                           <button
                             type="button"
-                            onClick={() => handleDelete(item.id)}
+                            onClick={() =>
+                              handleDelete(item.id)
+                            }
                             title="Hapus notifikasi"
                             aria-label="Hapus notifikasi"
                             className="flex h-8 w-8 items-center justify-center rounded-lg text-[#b5a8ba] transition hover:bg-red-50 hover:text-red-500"
@@ -548,6 +568,61 @@ export default function NotificationCenter() {
                 PilahRasa · Notification Center
               </p>
             </div>
+
+            {/* DIALOG KONFIRMASI HAPUS SEMUA */}
+            {showDeleteConfirm && (
+              <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/30 p-4">
+                <div
+                  role="alertdialog"
+                  aria-modal="true"
+                  aria-labelledby="delete-confirm-title"
+                  className="w-full max-w-[290px] rounded-2xl bg-white p-5 shadow-xl"
+                >
+                  <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-red-50">
+                    <Trash2
+                      size={22}
+                      className="text-red-500"
+                    />
+                  </div>
+
+                  <h3
+                    id="delete-confirm-title"
+                    className="text-center text-sm font-bold text-[#4a3b53]"
+                  >
+                    Hapus Semua Notifikasi?
+                  </h3>
+
+                  <p className="mt-2 text-center text-xs leading-relaxed text-[#9b8ba2]">
+                    Semua notifikasi akan dihapus secara
+                    permanen dan tidak dapat dikembalikan.
+                  </p>
+
+                  <div className="mt-5 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowDeleteConfirm(false)
+                      }
+                      disabled={deleteAllLoading}
+                      className="flex-1 rounded-xl border border-pink-100 px-3 py-2.5 text-xs font-semibold text-[#76647f] transition hover:bg-pink-50 disabled:opacity-50"
+                    >
+                      Batal
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleDeleteAll}
+                      disabled={deleteAllLoading}
+                      className="flex-1 rounded-xl bg-red-500 px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-red-600 disabled:cursor-wait disabled:opacity-50"
+                    >
+                      {deleteAllLoading
+                        ? 'Menghapus...'
+                        : 'Ya, Hapus'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </>
       )}
