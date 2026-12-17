@@ -1,4 +1,5 @@
 import pool from '../config/db.js';
+import { createNotification } from '../services/NotificationService.js';
 
 const PERIOD_DAYS_MAP = {
   Hari: 1,
@@ -24,6 +25,163 @@ const calculateScorePercent = (completedTasks, pendingTasks) => {
   return `${calculateTaskScore(completedTasks, pendingTasks)}%`;
 };
 
+export const createStressLog = async (req, res) => {
+  try {
+    const userId = getUserId(req);
+
+    if (!userId) {
+      return res.status(401).json({
+        message: 'Pengguna tidak terautentikasi.',
+      });
+    }
+
+    const {
+      stressLevel,
+      moodLabel,
+      triggerNote = null,
+      logDate = null,
+    } = req.body;
+
+    // Validasi tingkat stres 1–5.
+    const level = Number(stressLevel);
+
+    if (
+      !Number.isInteger(level) ||
+      level < 1 ||
+      level > 5
+    ) {
+      return res.status(400).json({
+        message: 'Tingkat stres harus berupa angka 1 sampai 5.',
+      });
+    }
+
+    // Mood wajib diisi.
+    if (
+      typeof moodLabel !== 'string' ||
+      !moodLabel.trim()
+    ) {
+      return res.status(400).json({
+        message: 'Mood wajib diisi.',
+      });
+    }
+
+    if (moodLabel.trim().length > 50) {
+      return res.status(400).json({
+        message: 'Mood maksimal 50 karakter.',
+      });
+    }
+
+    // Catatan pemicu bersifat opsional.
+    if (
+      triggerNote !== null &&
+      typeof triggerNote !== 'string'
+    ) {
+      return res.status(400).json({
+        message: 'Catatan pemicu harus berupa teks.',
+      });
+    }
+
+    if (
+      typeof triggerNote === 'string' &&
+      triggerNote.length > 500
+    ) {
+      return res.status(400).json({
+        message: 'Catatan pemicu maksimal 500 karakter.',
+      });
+    }
+
+    // Tanggal opsional dengan format YYYY-MM-DD.
+    if (
+      logDate !== null &&
+      (
+        typeof logDate !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(logDate) ||
+        Number.isNaN(Date.parse(`${logDate}T00:00:00Z`)) ||
+        new Date(`${logDate}T00:00:00Z`).toISOString().slice(0, 10) !== logDate
+      )
+    ) {
+      return res.status(400).json({
+        message: 'Format tanggal harus YYYY-MM-DD.',
+      });
+    }
+
+    // Simpan catatan stres.
+    const result = await pool.query(
+      `INSERT INTO public.stress_logs (
+        user_id,
+        stress_level,
+        mood_label,
+        trigger_note,
+        log_date
+      )
+      VALUES (
+        $1,
+        $2,
+        $3,
+        $4,
+        COALESCE($5::date, (NOW() AT TIME ZONE 'Asia/Jakarta')::date)
+      )
+      RETURNING
+        id,
+        user_id,
+        stress_level,
+        mood_label,
+        trigger_note,
+        log_date,
+        created_at`,
+      [
+        userId,
+        level,
+        moodLabel.trim(),
+        triggerNote?.trim() || null,
+        logDate,
+      ]
+    );
+
+    const stressLog = result.rows[0];
+
+    // Notifikasi hanya untuk tingkat stres 4 dan 5.
+    let notificationResult = null;
+
+    if (level >= 4) {
+      try {
+        notificationResult = await createNotification({
+          userId,
+          title: 'Jangan Lupa Jaga Dirimu 💜',
+          message:
+            'Kamu sedang mencatat tingkat stres yang cukup tinggi. Coba luangkan waktu sejenak untuk beristirahat dan melakukan hal yang membuatmu nyaman.',
+          type: 'stress',
+          url: '/',
+          sendPush: true,
+          dedupeKey: `stress-log-${stressLog.id}`,
+        });
+      } catch (notificationError) {
+        // Catatan tetap berhasil disimpan meskipun notifikasi gagal.
+        console.error(
+          'STRESS LOG - NOTIFICATION ERROR:',
+          notificationError
+        );
+      }
+    }
+
+    return res.status(201).json({
+      message: 'Catatan stres berhasil disimpan.',
+      data: {
+        ...stressLog,
+        notificationSent: Boolean(
+          notificationResult && !notificationResult.skipped
+        ),
+      },
+    });
+  } catch (err) {
+    console.error('STRESS CONTROLLER - CREATE LOG ERROR:', err);
+
+    return res.status(500).json({
+      message: 'Gagal menyimpan catatan stres.',
+      error: err.message,
+    });
+  }
+};
 export const startSession = async (req, res) => {
   try {
     const userId = getUserId(req);

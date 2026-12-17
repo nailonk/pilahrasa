@@ -1,10 +1,10 @@
 
 import pool from '../config/db.js';
-import { createNotification } from '../services/NotificationService.js';
 import {
+  createNotification,
   canCreateNotification,
   createDeadlineDedupeKey,
-} from '../services/NotificationRuleService.js';
+} from '../services/NotificationService.js';
 
 let isRunning = false;
 
