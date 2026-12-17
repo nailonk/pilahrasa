@@ -142,28 +142,40 @@ export default function RegisterPage({
     }
   }
 
+  const inputClass =
+    'w-full rounded-xl border border-[#D99BA8]/75 bg-[#faf9f7] py-3 pl-10 pr-10 text-[13px] text-[#2A3D34] placeholder:text-[#2A3D34]/45 outline-none transition focus:border-[#D99BA8] focus:bg-[#F5F4F2] focus:ring-2 focus:ring-[#F4D6DC]'
+
   // HALAMAN SETELAH REGISTER BERHASIL
   if (verificationSent) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#fff9fc] p-6">
-        <div className="w-full max-w-md rounded-2xl border border-[#f5d9e5] bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#fff0f5]">
-            <Mail size={30} className="text-[#d46b9a]" />
+      <div
+        style={{ backgroundColor: '#F5F4F2', color: '#2A3D34' }}
+        className="flex min-h-screen items-center justify-center p-6"
+      >
+        <div
+          style={{ backgroundColor: '#F5F4F2' }}
+          className="w-full max-w-md rounded-2xl border border-[#D99BA8]/80 p-8 text-center shadow-[0_10px_28px_rgba(42,61,52,0.06)]"
+        >
+          <div
+            style={{ backgroundColor: '#F4D6DC' }}
+            className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-[#D99BA8]/75"
+          >
+            <Mail size={30} className="text-[#2A3D34]" />
           </div>
 
-          <h2 className="text-2xl font-bold text-[#3d3047]">
+          <h2 className="text-2xl font-bold text-[#2A3D34]">
             Cek Email Kamu!
           </h2>
 
-          <p className="mt-3 text-sm leading-relaxed text-[#887b91]">
+          <p className="mt-3 text-sm leading-relaxed text-[#2A3D34]/75">
             Kami sudah mengirimkan link verifikasi ke:
           </p>
 
-          <p className="mt-2 break-all font-semibold text-[#a75c83]">
+          <p className="mt-2 break-all font-semibold text-[#2A3D34]">
             {formData.email.trim().toLowerCase()}
           </p>
 
-          <p className="mt-4 text-sm leading-relaxed text-[#887b91]">
+          <p className="mt-4 text-sm leading-relaxed text-[#2A3D34]/75">
             Silakan buka email tersebut dan klik tombol verifikasi.
             Setelah berhasil, kamu akan diarahkan kembali ke halaman Login.
           </p>
@@ -171,12 +183,13 @@ export default function RegisterPage({
           <button
             type="button"
             onClick={onNavigateLogin}
-            className="mt-7 w-full rounded-xl bg-[#f3c6db] py-3 text-sm font-semibold text-[#492d40] transition hover:bg-[#efa0c5]"
+            style={{ backgroundColor: '#2A3D34', color: '#F5F4F2' }}
+            className="mt-7 w-full cursor-pointer rounded-xl py-3 text-sm font-semibold shadow-2xs transition hover:opacity-95"
           >
             Kembali ke Login
           </button>
 
-          <p className="mt-4 text-xs text-[#a99eb2]">
+          <p className="mt-4 text-xs text-[#2A3D34]/65">
             Tidak menemukan email? Periksa folder Spam.
           </p>
         </div>
@@ -185,13 +198,25 @@ export default function RegisterPage({
   }
 
   return (
-    <div className="flex min-h-screen w-full bg-white">
+    <div
+      style={{ backgroundColor: '#F5F4F2', color: '#2A3D34' }}
+      className="flex min-h-screen w-full"
+    >
       {/* SISI KIRI: BRANDING */}
-      <div className="hidden lg:flex lg:w-1/2 flex-col justify-between bg-[#fff9fc] p-12 border-r border-[#f8eef3] relative overflow-hidden">
+      <div
+        style={{
+          background:
+            'linear-gradient(155deg, #F5F4F2 0%, rgba(244, 214, 220, 0.35) 100%)',
+        }}
+        className="relative hidden flex-col justify-between overflow-hidden border-r border-[#D99BA8]/75 p-12 lg:flex lg:w-1/2"
+      >
         <div>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0f5] border border-[#fce4ee]">
+              <div
+                style={{ backgroundColor: '#F4D6DC' }}
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D99BA8]/75"
+              >
                 <img
                   src="/images/logo.png"
                   alt="Logo"
@@ -199,7 +224,7 @@ export default function RegisterPage({
                 />
               </div>
 
-              <span className="text-[17px] font-bold tracking-tight text-[#3b2d45]">
+              <span className="text-[17px] font-bold tracking-tight text-[#2A3D34]">
                 pilahrasa
               </span>
             </div>
@@ -208,30 +233,36 @@ export default function RegisterPage({
               <button
                 type="button"
                 onClick={onNavigateLanding}
-                className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#887b91] transition hover:text-[#3d3047]"
+                className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-[#2A3D34]/75 transition hover:text-[#2A3D34]"
               >
-                <ArrowLeft size={14} /> Kembali ke Beranda
+                <ArrowLeft size={14} className="text-[#D99BA8]" /> Kembali ke Beranda
               </button>
             )}
           </div>
 
           <div className="mt-24 max-w-lg">
-            <h1 className="text-[36px] font-extrabold leading-tight tracking-tight text-[#3d3047]">
+            <h1 className="text-[36px] font-extrabold leading-tight tracking-tight text-[#2A3D34]">
               Bangun Kebiasaan Produktif!
             </h1>
 
-            <p className="mt-3 text-[14px] leading-relaxed text-[#887b91]">
+            <p className="mt-3 text-[14px] leading-relaxed text-[#2A3D34]/75">
               Mulai perjalanan produktifmu dengan mengelola tugas dan waktu secara lebih teratur.
             </p>
 
             {/* PREVIEW CARD */}
-            <div className="mt-8 rounded-2xl border border-[#f5d9e5] bg-white p-5 shadow-[0_10px_30px_rgba(239,160,197,0.12)]">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[13px] font-bold text-[#3d3047]">
+            <div
+              style={{ backgroundColor: '#F5F4F2' }}
+              className="mt-8 rounded-2xl border border-[#D99BA8]/80 p-5 shadow-[0_8px_24px_rgba(42,61,52,0.05)]"
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <span className="text-[13px] font-bold text-[#2A3D34]">
                   Ritme Mingguan
                 </span>
 
-                <span className="rounded-full bg-[#fff0f6] px-2.5 py-0.5 text-[10px] font-semibold text-[#d46b9a]">
+                <span
+                  style={{ backgroundColor: '#F4D6DC' }}
+                  className="rounded-full border border-[#D99BA8]/70 px-2.5 py-0.5 text-[10px] font-semibold text-[#2A3D34]"
+                >
                   +18% Fokus
                 </span>
               </div>
@@ -240,19 +271,20 @@ export default function RegisterPage({
                 {['Sen', 'Sel', 'Rab', 'Kam', 'Jum'].map((day, idx) => (
                   <div
                     key={day}
-                    className="flex flex-col items-center gap-1.5 flex-1"
+                    className="flex flex-1 flex-col items-center gap-1.5"
                   >
                     <div
-                      className={`w-full rounded-t-lg ${
+                      style={
                         idx === 4
-                          ? 'bg-[#f195bd] h-14'
+                          ? { backgroundColor: '#D99BA8', height: '56px' }
                           : idx % 2 === 0
-                            ? 'bg-[#f8d7e7] h-10'
-                            : 'bg-[#c9b3e8] h-12'
-                      }`}
+                            ? { backgroundColor: '#F4D6DC', height: '40px' }
+                            : { backgroundColor: 'rgba(244, 214, 220, 0.6)', height: '48px' }
+                      }
+                      className="w-full rounded-t-lg border border-[#D99BA8]/60"
                     />
 
-                    <span className="text-[10px] text-[#887b91]">
+                    <span className="text-[10px] text-[#2A3D34]/70">
                       {day}
                     </span>
                   </div>
@@ -262,44 +294,50 @@ export default function RegisterPage({
           </div>
         </div>
 
-        <p className="text-[11px] text-[#a99eb2]">
+        <p className="text-[11px] text-[#2A3D34]/65">
           Gratis untuk penggunaan pribadi tanpa fitur yang rumit.
         </p>
       </div>
 
       {/* SISI KANAN: FORM REGISTER */}
-      <div className="flex w-full lg:w-1/2 items-center justify-center p-8 sm:p-12">
+      <div className="flex w-full items-center justify-center p-8 sm:p-12 lg:w-1/2">
         <div className="w-full max-w-[420px]">
           {onNavigateLanding && (
             <button
               type="button"
               onClick={onNavigateLanding}
-              className="mb-6 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#887b91] transition hover:text-[#3d3047] lg:hidden"
+              className="mb-6 inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-[#2A3D34]/75 transition hover:text-[#2A3D34] lg:hidden"
             >
-              <ArrowLeft size={14} /> Kembali ke Beranda
+              <ArrowLeft size={14} className="text-[#D99BA8]" /> Kembali ke Beranda
             </button>
           )}
 
           <div className="mb-8">
-            <h2 className="text-[26px] font-bold tracking-tight text-[#3d3047]">
+            <h2 className="text-[26px] font-bold tracking-tight text-[#2A3D34]">
               Buat Akun Baru
             </h2>
 
-            <p className="mt-1 text-[13px] text-[#887b91]">
+            <p className="mt-1 text-[13px] text-[#2A3D34]/75">
               Daftar sekarang dan mulai perjalanan produktifmu.
             </p>
           </div>
 
           {/* PESAN ERROR */}
           {errorMsg && (
-            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-600">
+            <div
+              style={{ backgroundColor: '#F4D6DC', color: '#2A3D34' }}
+              className="mb-4 rounded-xl border border-[#D99BA8] px-3.5 py-2.5 text-[12px] font-medium"
+            >
               {errorMsg}
             </div>
           )}
 
           {/* PESAN INFORMASI */}
           {infoMsg && (
-            <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[12px] text-emerald-700">
+            <div
+              style={{ backgroundColor: 'rgba(120, 142, 108, 0.16)', color: '#2A3D34' }}
+              className="mb-4 rounded-xl border border-[#788E6C]/50 px-3.5 py-2.5 text-[12px] font-medium"
+            >
               {infoMsg}
             </div>
           )}
@@ -307,14 +345,14 @@ export default function RegisterPage({
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* NAMA LENGKAP */}
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#44364d]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#2A3D34]">
                 Nama Lengkap
               </label>
 
               <div className="relative">
                 <User
                   size={16}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D99BA8]"
                 />
 
                 <input
@@ -329,21 +367,21 @@ export default function RegisterPage({
                       name: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-[#f2e8ef] bg-[#fffbfe] py-3 pl-10 pr-4 text-[13px] text-[#44364d] placeholder-[#b2a6b8] outline-none transition focus:border-[#efa0c5] focus:bg-white"
+                  className={`${inputClass} pr-4`}
                 />
               </div>
             </div>
 
             {/* EMAIL */}
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#44364d]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#2A3D34]">
                 Email
               </label>
 
               <div className="relative">
                 <Mail
                   size={16}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D99BA8]"
                 />
 
                 <input
@@ -358,21 +396,21 @@ export default function RegisterPage({
                       email: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-[#f2e8ef] bg-[#fffbfe] py-3 pl-10 pr-4 text-[13px] text-[#44364d] placeholder-[#b2a6b8] outline-none transition focus:border-[#efa0c5] focus:bg-white"
+                  className={`${inputClass} pr-4`}
                 />
               </div>
             </div>
 
             {/* PASSWORD */}
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#44364d]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#2A3D34]">
                 Password
               </label>
 
               <div className="relative">
                 <Lock
                   size={16}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D99BA8]"
                 />
 
                 <input
@@ -388,33 +426,33 @@ export default function RegisterPage({
                       password: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-[#f2e8ef] bg-[#fffbfe] py-3 pl-10 pr-10 text-[13px] text-[#44364d] placeholder-[#b2a6b8] outline-none transition focus:border-[#efa0c5] focus:bg-white"
+                  className={inputClass}
                 />
 
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer text-[#2A3D34]/65 transition hover:text-[#2A3D34]"
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
 
-              <p className="mt-1 text-[11px] text-[#9c91a1]">
+              <p className="mt-1 text-[11px] text-[#2A3D34]/65">
                 Minimal 8 karakter.
               </p>
             </div>
 
             {/* KONFIRMASI PASSWORD */}
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#44364d]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#2A3D34]">
                 Konfirmasi Password
               </label>
 
               <div className="relative">
                 <Lock
                   size={16}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D99BA8]"
                 />
 
                 <input
@@ -430,7 +468,7 @@ export default function RegisterPage({
                       confirmPassword: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-[#f2e8ef] bg-[#fffbfe] py-3 pl-10 pr-10 text-[13px] text-[#44364d] placeholder-[#b2a6b8] outline-none transition focus:border-[#efa0c5] focus:bg-white"
+                  className={inputClass}
                 />
 
                 <button
@@ -438,7 +476,7 @@ export default function RegisterPage({
                   onClick={() =>
                     setShowConfirmPassword(!showConfirmPassword)
                   }
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer text-[#2A3D34]/65 transition hover:text-[#2A3D34]"
                 >
                   {showConfirmPassword ? (
                     <EyeOff size={16} />
@@ -462,12 +500,13 @@ export default function RegisterPage({
                     agree: e.target.checked,
                   })
                 }
-                className="h-4 w-4 rounded border-[#f2e8ef] accent-[#efa0c5] focus:ring-0 cursor-pointer"
+                style={{ accentColor: '#2A3D34' }}
+                className="h-4 w-4 cursor-pointer rounded border-[#D99BA8]"
               />
 
               <label
                 htmlFor="terms"
-                className="text-[12px] text-[#887b91] cursor-pointer"
+                className="cursor-pointer text-[12px] text-[#2A3D34]/75"
               >
                 Saya menyetujui Syarat dan Ketentuan
               </label>
@@ -477,7 +516,8 @@ export default function RegisterPage({
             <button
               type="submit"
               disabled={loading || googleLoading}
-              className="w-full rounded-xl bg-[#f3c6db] py-3 text-[13px] font-semibold text-[#492d40] transition hover:bg-[#efa0c5] shadow-sm mt-2 disabled:opacity-60"
+              style={{ backgroundColor: '#2A3D34', color: '#F5F4F2' }}
+              className="mt-2 w-full cursor-pointer rounded-xl py-3 text-[13px] font-semibold shadow-2xs transition hover:opacity-95 disabled:opacity-60"
             >
               {loading ? 'Mendaftarkan...' : 'Daftar'}
             </button>
@@ -486,10 +526,13 @@ export default function RegisterPage({
           {/* PEMISAH */}
           <div className="relative my-6 text-center">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-[#f2e8ef]" />
+              <div className="w-full border-t border-[#D99BA8]/70" />
             </div>
 
-            <span className="relative bg-white px-3 text-[11px] text-[#9c91a1]">
+            <span
+              style={{ backgroundColor: '#F5F4F2' }}
+              className="relative px-3 text-[11px] text-[#2A3D34]/65"
+            >
               atau
             </span>
           </div>
@@ -499,7 +542,8 @@ export default function RegisterPage({
             type="button"
             disabled={loading || googleLoading}
             onClick={handleGoogleRegister}
-            className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-[#f2e8ef] bg-white py-3 text-[13px] font-semibold text-[#44364d] transition hover:bg-[#fff7fa] shadow-sm disabled:opacity-60"
+            style={{ backgroundColor: '#F5F4F2' }}
+            className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-[#D99BA8]/80 py-3 text-[13px] font-semibold text-[#2A3D34] shadow-2xs transition hover:bg-[#F4D6DC]/55 disabled:opacity-60"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z" />
@@ -514,12 +558,12 @@ export default function RegisterPage({
           </button>
 
           {/* NAVIGASI LOGIN */}
-          <p className="mt-6 text-center text-[12px] text-[#887b91]">
+          <p className="mt-6 text-center text-[12px] text-[#2A3D34]/75">
             Sudah punya akun?{' '}
             <button
               type="button"
               onClick={onNavigateLogin}
-              className="font-semibold text-[#a75c83] hover:underline"
+              className="cursor-pointer font-semibold text-[#2A3D34] underline-offset-4 hover:underline"
             >
               Masuk
             </button>

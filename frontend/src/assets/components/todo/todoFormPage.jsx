@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react'
 import {
   ClipboardList,
@@ -127,10 +126,10 @@ export default function TodoFormPage({ onCancel, onSave, editingTask }) {
   }
 
   const inputClass =
-    'w-full rounded-xl border border-[#f1dce8] bg-[#fffafd] px-4 py-3 text-sm text-[#493747] placeholder:text-[#b9a7b3] outline-none transition-all duration-200 focus:border-[#e99abd] focus:bg-white focus:ring-4 focus:ring-[#f3c6db]/30'
+    'w-full rounded-xl border border-[#D99BA8]/75 bg-[#faf9f7] px-4 py-3 text-sm text-[#2A3D34] placeholder:text-[#2A3D34]/45 outline-none transition-all duration-200 focus:border-[#D99BA8] focus:bg-[#F5F4F2] focus:ring-3 focus:ring-[#F4D6DC]/75'
 
   const labelClass =
-    'mb-2 block text-[13px] font-semibold text-[#594454]'
+    'mb-2 block text-[13px] font-semibold text-[#2A3D34]'
 
   return (
     <div
@@ -142,22 +141,25 @@ export default function TodoFormPage({ onCancel, onSave, editingTask }) {
         <button
           type="button"
           onClick={onCancel}
-          className="mb-5 inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[#a16c88] transition hover:bg-[#fff0f6]"
+          className="mb-5 inline-flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium text-[#2A3D34]/80 transition hover:bg-[#F4D6DC]/55 hover:text-[#2A3D34]"
         >
-          <ArrowLeft size={15} />
+          <ArrowLeft size={15} className="text-[#788E6C]" />
           Kembali ke daftar tugas
         </button>
 
         <div className="flex items-start gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#fbe4ef] text-[#c76f99]">
+          <div
+            style={{ backgroundColor: 'rgba(244, 214, 220, 0.55)' }}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#D99BA8]/80 text-[#2A3D34]"
+          >
             <ClipboardList size={23} />
           </div>
 
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-[#493747] sm:text-[27px]">
+            <h1 className="text-2xl font-bold tracking-tight text-[#2A3D34] sm:text-[27px]">
               {editingTask ? 'Edit Tugas' : 'Tambah Tugas Baru'}
             </h1>
-            <p className="mt-1 text-sm text-[#9a8493]">
+            <p className="mt-1 text-sm text-[#2A3D34]/75">
               Atur detail dan jadwal tugasmu agar lebih terorganisir.
             </p>
           </div>
@@ -168,19 +170,20 @@ export default function TodoFormPage({ onCancel, onSave, editingTask }) {
       <form
         ref={formRef}
         onSubmit={handleSubmit}
-        className="overflow-hidden rounded-2xl border border-[#f1dce8] bg-white shadow-[0_8px_30px_rgba(166,91,129,0.07)]"
+        style={{ backgroundColor: '#F5F4F2' }}
+        className="overflow-hidden rounded-2xl border border-[#D99BA8]/75 shadow-[0_8px_28px_rgba(42,61,52,0.05)]"
       >
         <div className="space-y-6 p-5 sm:p-7">
           {/* Nama tugas */}
           <div data-animate="form-item">
             <label className={labelClass}>
-              Nama Tugas <span className="text-[#dc79a5]">*</span>
+              Nama Tugas <span className="text-[#D99BA8]">*</span>
             </label>
 
             <div className="relative">
               <ClipboardList
                 size={17}
-                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#c18ca6]"
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#788E6C]"
               />
 
               <input
@@ -198,14 +201,14 @@ export default function TodoFormPage({ onCancel, onSave, editingTask }) {
           <div data-animate="form-item">
             <label className={labelClass}>
               Estimasi Durasi Pengerjaan{' '}
-              <span className="text-[#dc79a5]">*</span>
+              <span className="text-[#D99BA8]">*</span>
             </label>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_150px]">
               <div className="relative">
                 <Clock
                   size={17}
-                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#c18ca6]"
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#788E6C]"
                 />
 
                 <input
@@ -229,7 +232,7 @@ export default function TodoFormPage({ onCancel, onSave, editingTask }) {
               </select>
             </div>
 
-            <p className="mt-2 text-xs text-[#a994a1]">
+            <p className="mt-2 text-xs text-[#2A3D34]/65">
               Perkiraan waktu yang dibutuhkan untuk menyelesaikan tugas.
             </p>
           </div>
@@ -237,13 +240,13 @@ export default function TodoFormPage({ onCancel, onSave, editingTask }) {
           {/* Deadline */}
           <div data-animate="form-item">
             <label className={labelClass}>
-              Deadline <span className="text-[#dc79a5]">*</span>
+              Deadline <span className="text-[#D99BA8]">*</span>
             </label>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <span className="mb-2 flex items-center gap-2 text-xs font-medium text-[#917b89]">
-                  <CalendarDays size={14} />
+                <span className="mb-2 flex items-center gap-2 text-xs font-medium text-[#2A3D34]/75">
+                  <CalendarDays size={14} className="text-[#788E6C]" />
                   Tanggal Deadline
                 </span>
 
@@ -257,8 +260,8 @@ export default function TodoFormPage({ onCancel, onSave, editingTask }) {
               </div>
 
               <div>
-                <span className="mb-2 flex items-center gap-2 text-xs font-medium text-[#917b89]">
-                  <Clock size={14} />
+                <span className="mb-2 flex items-center gap-2 text-xs font-medium text-[#2A3D34]/75">
+                  <Clock size={14} className="text-[#788E6C]" />
                   Jam Deadline
                 </span>
 
@@ -275,15 +278,15 @@ export default function TodoFormPage({ onCancel, onSave, editingTask }) {
           {/* Deskripsi */}
           <div data-animate="form-item">
             <div className="mb-2 flex items-center justify-between gap-3">
-              <label className="flex items-center gap-2 text-[13px] font-semibold text-[#594454]">
-                <FileText size={15} className="text-[#c18ca6]" />
+              <label className="flex items-center gap-2 text-[13px] font-semibold text-[#2A3D34]">
+                <FileText size={15} className="text-[#788E6C]" />
                 Keterangan Tugas
-                <span className="font-normal text-[#a994a1]">
+                <span className="font-normal text-[#2A3D34]/60">
                   (Opsional)
                 </span>
               </label>
 
-              <span className="text-xs text-[#ad98a5]">
+              <span className="text-xs text-[#2A3D34]/60">
                 {description.length}/300
               </span>
             </div>
@@ -302,19 +305,22 @@ export default function TodoFormPage({ onCancel, onSave, editingTask }) {
         {/* Footer */}
         <div
           data-animate="form-item"
-          className="flex flex-col-reverse gap-3 border-t border-[#f5e8ef] bg-[#fffafd] px-5 py-5 sm:flex-row sm:justify-end sm:px-7"
+          style={{ backgroundColor: 'rgba(244, 214, 220, 0.25)' }}
+          className="flex flex-col-reverse gap-3 border-t border-[#D99BA8]/65 px-5 py-5 sm:flex-row sm:justify-end sm:px-7"
         >
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl border border-[#eedce6] bg-white px-6 py-3 text-sm font-semibold text-[#806b79] transition hover:border-[#e7b6ce] hover:bg-[#fff4f8]"
+            style={{ backgroundColor: '#F5F4F2' }}
+            className="rounded-xl border border-[#D99BA8]/80 px-6 py-3 text-sm font-semibold text-[#2A3D34]/80 transition hover:bg-[#F4D6DC]/55 hover:text-[#2A3D34]"
           >
             Batal
           </button>
 
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#e9a6c4] px-6 py-3 text-sm font-semibold text-[#59384a] shadow-[0_4px_12px_rgba(220,137,176,0.2)] transition hover:-translate-y-0.5 hover:bg-[#e391b7] hover:shadow-[0_6px_16px_rgba(220,137,176,0.28)] active:translate-y-0"
+            style={{ backgroundColor: '#2A3D34', color: '#F5F4F2' }}
+            className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold shadow-[0_4px_12px_rgba(42,61,52,0.16)] transition hover:-translate-y-0.5 hover:opacity-95 active:translate-y-0"
           >
             <Save size={16} />
             {editingTask ? 'Simpan Perubahan' : 'Simpan Tugas'}

@@ -1,89 +1,139 @@
+import { useEffect, useState } from 'react';
+import { apiFetch } from '../../../lib/api';
 
-import { useState } from 'react';
+const MONTH_NAMES = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
 
-export default function CalendarPanel() {
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(new Date().getDate());
+const DAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
-  // Data agenda/deadline per tanggal
-  const events = {
-    5: [{ title: 'Review Mingguan', time: '09:00', color: 'bg-[#efa0c5]' }],
-    12: [
-      { title: 'Presentasi Proyek', time: '10:30', color: 'bg-[#c9b2e9]' },
-      { title: 'Deadline Laporan', time: '17:00', color: 'bg-[#efa0c5]' }
-    ],
-    15: [{ title: 'Deadline Tugas Akhir', time: '23:59', color: 'bg-[#efa0c5]' }],
-    22: [{ title: 'Sesi Fokus', time: '14:00', color: 'bg-[#c9b2e9]' }],
-  };
+const formatDateKey = (year, monthIndex, day) => {
+  const m = String(monthIndex + 1).padStart(2, '0');
+  const d = String(day).padStart(2, '0');
+  return `${year}-${m}-${d}`;
+};
 
-  const monthNames = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-  ];
+const dotColor = (type, isSelected) => {
+  if (isSelected) return 'bg-[#2A3D34]';
+  return type === 'task' ? 'bg-[#D99BA8]' : 'bg-[#788E6C]';
+};
 
-  const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+export default function CalendarPanel({ refreshTrigger = 0 }) {
+  const [currentDate, setCurrentDate] = useState(() => new Date());
+  const [selectedDate, setSelectedDate] = useState(() => new Date().getDate());
+  const [eventsByDate, setEventsByDate] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
 
-  const firstDayOfMonth = new Date(year, month, 1).getDay();
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const loadCalendarMarkers = async () => {
+      setLoading(true);
+      setErrorMsg('');
+
+      try {
+        const monthNumber = month + 1;
+        let json = await apiFetch(
+          `/dashboard/calendar?year=${encodeURIComponent(year)}&month=${encodeURIComponent(monthNumber)}`,
+          { signal: controller.signal }
+        );
+
+        if (json && typeof json.json === 'function') {
+          if (!json.ok) {
+            throw new Error(`Request gagal (${json.status})`);
+          }
+          json = await json.json();
+        }
+
+        if (!controller.signal.aborted) {
+          const markers = json?.data?.eventsByDate ?? json?.eventsByDate ?? {};
+          setEventsByDate(markers && typeof markers === 'object' ? markers : {});
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError' && !controller.signal.aborted) {
+          console.error('Gagal memuat penanda kalender dashboard:', err);
+          setEventsByDate({});
+          setErrorMsg('Gagal memuat tugas aktif pada kalender.');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadCalendarMarkers();
+    return () => controller.abort();
+  }, [year, month, refreshTrigger]);
+
+  const firstDay = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-  const handlePrevMonth = () => {
-    setCurrentDate(new Date(year, month - 1, 1));
-    setSelectedDate(null);
-  };
-
-  const handleNextMonth = () => {
-    setCurrentDate(new Date(year, month + 1, 1));
-    setSelectedDate(null);
-  };
-
-  const calendarCells = [];
-
-  for (let i = 0; i < firstDayOfMonth; i++) {
-    calendarCells.push(null);
-  }
-
-  for (let day = 1; day <= daysInMonth; day++) {
-    calendarCells.push(day);
-  }
+  const cells = [
+    ...Array.from({ length: firstDay }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ];
 
   const today = new Date();
   const isCurrentMonth =
     today.getFullYear() === year && today.getMonth() === month;
 
-  return (
-    <section className="w-full rounded-[24px] border border-[#f3c4d9] bg-white p-5 shadow-[0_3px_0_rgba(184,50,112,0.10)] sm:p-6">
+  const shiftMonth = (delta) => {
+    const nextDate = new Date(year, month + delta, 1);
+    const nextYear = nextDate.getFullYear();
+    const nextMonth = nextDate.getMonth();
+    const isNextCurrentMonth =
+      today.getFullYear() === nextYear && today.getMonth() === nextMonth;
 
-      {/* Header Kalender */}
+    setCurrentDate(nextDate);
+    setSelectedDate(isNextCurrentMonth ? today.getDate() : 1);
+  };
+
+  const getDayEvents = (day) => {
+    if (!day) return [];
+    const key = formatDateKey(year, month, day);
+    return eventsByDate[key] || [];
+  };
+
+  const selectedEvents = selectedDate ? getDayEvents(selectedDate) : [];
+
+  return (
+    <section className="w-full rounded-[20px] border border-[#D99BA8]/75 bg-[#F5F4F2] p-5 sm:p-6">
+      {/* Header */}
       <div className="mb-5 flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[17px] font-bold text-[#3d3047] sm:text-[19px]">
+          <h2 className="text-[17px] font-bold text-[#2A3D34] sm:text-[19px]">
             Kalender Saya
           </h2>
-
-          <span className="rounded-full bg-[#fce7f0] px-3 py-1 text-[10px] font-semibold text-[#a52b64] sm:text-[11px]">
-            {monthNames[month]} {year}
+          <span className="rounded-full bg-[#F4D6DC] px-3 py-1 text-[10px] font-semibold text-[#2A3D34] sm:text-[11px]">
+            {MONTH_NAMES[month]} {year}
           </span>
+          {loading && (
+            <span className="text-[10px] text-[#2A3D34]/65">
+              Memuat...
+            </span>
+          )}
         </div>
 
-        {/* Navigasi Bulan */}
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={handlePrevMonth}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#f3d6e3] text-[17px] text-[#76566a] transition hover:bg-[#fce7f0]"
-            title="Bulan Sebelumnya"
+            onClick={() => shiftMonth(-1)}
+            aria-label="Bulan Sebelumnya"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#D99BA8]/80 text-[17px] text-[#2A3D34] transition hover:bg-[#F4D6DC]/60"
           >
             ‹
           </button>
-
           <button
             type="button"
-            onClick={handleNextMonth}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#f3d6e3] text-[17px] text-[#76566a] transition hover:bg-[#fce7f0]"
-            title="Bulan Berikutnya"
+            onClick={() => shiftMonth(1)}
+            aria-label="Bulan Berikutnya"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#D99BA8]/80 text-[17px] text-[#2A3D34] transition hover:bg-[#F4D6DC]/60"
           >
             ›
           </button>
@@ -92,10 +142,10 @@ export default function CalendarPanel() {
 
       {/* Nama Hari */}
       <div className="mb-2 grid grid-cols-7 text-center">
-        {dayNames.map((day) => (
+        {DAY_NAMES.map((day) => (
           <div
             key={day}
-            className="py-2 text-[10px] font-semibold text-[#887b91] sm:text-[11px]"
+            className="py-2 text-[10px] font-semibold text-[#2A3D34]/65 sm:text-[11px]"
           >
             {day}
           </div>
@@ -104,75 +154,60 @@ export default function CalendarPanel() {
 
       {/* Grid Tanggal */}
       <div className="grid grid-cols-7 gap-y-2 text-center">
-        {calendarCells.map((day, index) => {
+        {cells.map((day, index) => {
           if (!day) {
-            return <div key={`empty-${index}`} className="h-12 sm:h-14" />;
+            return <div key={`empty-${index}`} className="h-11 sm:h-12" />;
           }
 
           const isToday = isCurrentMonth && day === today.getDate();
           const isSelected = day === selectedDate;
-          const dayEvents = events[day] || [];
-          const hasEvents = dayEvents.length > 0;
+          const dayEvents = getDayEvents(day);
 
           return (
             <div key={day} className="group relative flex justify-center">
               <button
                 type="button"
                 onClick={() => setSelectedDate(day)}
-                className={`
-                  relative flex h-11 w-full max-w-[58px] flex-col
-                  items-center justify-center rounded-xl
-                  text-[12px] transition-colors sm:h-12 sm:text-[13px]
-                  ${
-                    isSelected
-                      ? 'bg-[#b83270] font-semibold text-white'
-                      : 'text-[#3d3047] hover:bg-[#fce7f0]'
-                  }
-                  ${
-                    isToday && !isSelected
-                      ? 'border border-[#efa0c5] font-semibold'
-                      : ''
-                  }
-                `}
+                className={`relative flex h-11 w-full max-w-[58px] cursor-pointer flex-col items-center justify-center rounded-xl text-[12px] transition-colors tabular-nums sm:h-12 sm:text-[13px] ${
+                  isSelected
+                    ? 'bg-[#F4D6DC] font-bold text-[#2A3D34] ring-1 ring-[#D99BA8]'
+                    : 'text-[#2A3D34] hover:bg-[#F4D6DC]/45'
+                } ${isToday && !isSelected ? 'border border-[#D99BA8] font-semibold' : ''}`}
               >
                 <span>{day}</span>
 
-                {/* Titik Indikator Jadwal */}
-                {hasEvents && (
+                {dayEvents.length > 0 && (
                   <div className="mt-0.5 flex gap-0.5">
                     {dayEvents.map((ev, idx) => (
                       <span
-                        key={idx}
-                        className={`h-1 w-1 rounded-full ${
-                          isSelected ? 'bg-white' : ev.color
-                        }`}
+                        key={ev.id ?? idx}
+                        className={`h-1.5 w-1.5 rounded-full ${dotColor(ev.type, isSelected)}`}
                       />
                     ))}
                   </div>
                 )}
               </button>
 
-              {/* Popup Agenda Saat Hover */}
-              {hasEvents && (
-                <div className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-44 -translate-x-1/2 rounded-xl border border-[#f4eaf1] bg-white p-2.5 text-left shadow-lg group-hover:block">
-                  <div className="mb-1.5 border-b border-[#f4eaf1] pb-1 text-[10px] font-bold text-[#3d3047]">
-                    {day} {monthNames[month]} {year}
+              {dayEvents.length > 0 && (
+                <div className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-44 -translate-x-1/2 rounded-xl border border-[#D99BA8] bg-[#F5F4F2] p-2.5 text-left shadow-md group-hover:block">
+                  <div className="mb-1.5 border-b border-[#D99BA8]/60 pb-1 text-[10px] font-bold text-[#2A3D34]">
+                    {day} {MONTH_NAMES[month]} {year}
                   </div>
-
                   <ul className="space-y-1.5">
                     {dayEvents.map((ev, idx) => (
                       <li
-                        key={idx}
-                        className="flex items-start gap-1.5 text-[10px] leading-tight text-[#3d3047]"
+                        key={ev.id ?? idx}
+                        className="flex items-start gap-1.5 text-[10px] leading-tight text-[#2A3D34]"
                       >
                         <span
-                          className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${ev.color}`}
+                          className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${
+                            ev.type === 'task' ? 'bg-[#D99BA8]' : 'bg-[#788E6C]'
+                          }`}
                         />
-
                         <div>
                           <p className="font-medium">{ev.title}</p>
                           {ev.time && (
-                            <p className="text-[9px] text-[#887b91]">
+                            <p className="text-[9px] text-[#2A3D34]/65">
                               Pukul {ev.time}
                             </p>
                           )}
@@ -180,8 +215,7 @@ export default function CalendarPanel() {
                       </li>
                     ))}
                   </ul>
-
-                  <div className="absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-b border-r border-[#f4eaf1] bg-white" />
+                  <div className="absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-b border-r border-[#D99BA8] bg-[#F5F4F2]" />
                 </div>
               )}
             </div>
@@ -189,40 +223,40 @@ export default function CalendarPanel() {
         })}
       </div>
 
-      {/* Informasi Agenda */}
-      <div className="mt-5 border-t border-[#f4eaf1] pt-3">
-        {selectedDate && events[selectedDate] ? (
-          <div className="mb-3 flex flex-wrap items-center justify-center gap-2 text-[10px] text-[#3d3047]">
-            <span className="font-semibold">
-              Tgl {selectedDate}:
-            </span>
-
-            {events[selectedDate].map((ev, i) => (
+      {/* Informasi Agenda & Legenda */}
+      <div className="mt-5 border-t border-[#D99BA8]/60 pt-3">
+        {errorMsg ? (
+          <p className="mb-3 text-center text-[10px] font-medium text-[#2A3D34]">
+            {errorMsg}
+          </p>
+        ) : selectedEvents.length > 0 ? (
+          <div className="mb-3 flex flex-wrap items-center justify-center gap-2 text-[10px] text-[#2A3D34]">
+            <span className="font-semibold">Tgl {selectedDate}:</span>
+            {selectedEvents.map((ev, i) => (
               <span
-                key={i}
-                className="rounded-full bg-[#fce7f0] px-2.5 py-1"
+                key={ev.id ?? i}
+                className="rounded-full bg-[#F4D6DC] px-2.5 py-1 font-medium"
               >
                 {ev.title}
+                {ev.time ? ` (${ev.time})` : ''}
               </span>
             ))}
           </div>
         ) : (
-          <p className="mb-3 text-center text-[10px] text-[#887b91]">
+          <p className="mb-3 text-center text-[10px] text-[#2A3D34]/65">
             {selectedDate
-              ? `Tidak ada jadwal pada tanggal ${selectedDate}`
-              : 'Arahkan kursor atau klik tanggal untuk melihat jadwal'}
+              ? `Tidak ada tugas aktif pada tanggal ${selectedDate}`
+              : 'Arahkan kursor atau klik tanggal untuk melihat tugas aktif'}
           </p>
         )}
 
-        {/* Legenda */}
-        <div className="flex flex-wrap items-center justify-center gap-4 text-[9px] text-[#887b91]">
+        <div className="flex flex-wrap items-center justify-center gap-4 text-[10px] text-[#2A3D34]">
           <span className="inline-flex items-center gap-1.5">
-            <i className="h-2 w-2 rounded-full bg-[#efa0c5]" />
-            Tugas / Deadline
+            <span className="h-2 w-2 rounded-full bg-[#D99BA8]" />
+            Tugas / Deadline Aktif
           </span>
-
           <span className="inline-flex items-center gap-1.5">
-            <i className="h-2 w-2 rounded-full bg-[#c9b2e9]" />
+            <span className="h-2 w-2 rounded-full bg-[#788E6C]" />
             Sesi Fokus / Meeting
           </span>
         </div>

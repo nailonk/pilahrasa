@@ -22,7 +22,7 @@ export default function DailyFocusChart() {
   const [tooltipLeft, setTooltipLeft] = useState(0)
   const tooltipRef = useRef(null)
 
-  // Ambil data dari backend (getFocusChart)
+  // Ambil data dari backend
   useEffect(() => {
     const controller = new AbortController()
 
@@ -79,9 +79,29 @@ export default function DailyFocusChart() {
       ? 'Belum ada tugas yang dikerjakan hari ini'
       : `Rata-rata ${Math.round(average)} menit / sesi`
 
-  const getColorClass = (item, idx) => {
-    if (idx === activeIndex) return 'bar-color-pink'
-    return item.minutes >= average ? 'bar-color-lavender' : 'bar-color-lavender-light'
+  const getBarStyle = (item, idx, isHovered) => {
+    if (isHovered) {
+      return {
+        backgroundColor: '#2A3D34',
+        border: '1px solid #2A3D34',
+      }
+    }
+    if (idx === activeIndex) {
+      return {
+        backgroundColor: '#D99BA8',
+        border: '1px solid #D99BA8',
+      }
+    }
+    if (item.minutes >= average && average > 0) {
+      return {
+        backgroundColor: '#F4D6DC',
+        border: '1px solid #D99BA8',
+      }
+    }
+    return {
+      backgroundColor: 'rgba(244, 214, 220, 0.55)',
+      border: '1px solid rgba(217, 155, 168, 0.75)',
+    }
   }
 
   // Animasi batang
@@ -146,7 +166,6 @@ export default function DailyFocusChart() {
     return () => anim.cancel()
   }, [hoveredIndex])
 
-  // Posisi tooltip mengikuti batang yang di-hover
   const showTooltip = (idx, el) => {
     setHoveredIndex(idx)
     setTooltipLeft(el.offsetLeft + el.offsetWidth / 2)
@@ -155,15 +174,26 @@ export default function DailyFocusChart() {
   const hoveredItem = hoveredIndex !== null ? data[hoveredIndex] : null
 
   return (
-    <div className="panel chart-panel" onMouseLeave={() => setHoveredIndex(null)}>
-      <div className="chart-header">
+    <div
+      style={{ backgroundColor: '#F5F4F2', color: '#2A3D34' }}
+      className="panel chart-panel rounded-[20px] border border-[#D99BA8]/75 shadow-[0_4px_14px_rgba(42,61,52,0.03)]"
+      onMouseLeave={() => setHoveredIndex(null)}
+    >
+      <div className="chart-header border-b border-dashed border-[#D99BA8]/80 pb-3">
         <div>
-          <h3 className="chart-title">Durasi Fokus Per Sesi (Menit)</h3>
-          <p className="chart-hint">
+          <h3 className="chart-title font-bold text-[#2A3D34]">
+            Durasi Fokus Per Sesi (Menit)
+          </h3>
+          <p className="chart-hint text-[#2A3D34]/70">
             {error ?? 'Arahkan kursor ke batang untuk detail durasi & sesi'}
           </p>
         </div>
-        <span className="chart-subtitle">{subtitle}</span>
+        <span
+          style={{ backgroundColor: 'rgba(244, 214, 220, 0.55)' }}
+          className="chart-subtitle rounded-full border border-[#D99BA8]/75 px-3 py-1 font-semibold text-[#2A3D34]"
+        >
+          {subtitle}
+        </span>
       </div>
 
       <div
@@ -180,28 +210,46 @@ export default function DailyFocusChart() {
               pointerEvents: 'none',
             }}
           >
-            <p className="chart-hint">Belum ada tugas yang dikerjakan hari ini.</p>
+            <p className="chart-hint text-[#2A3D34]/65">
+              Belum ada tugas yang dikerjakan hari ini.
+            </p>
           </div>
         )}
 
         {hoveredItem && (
           <div
             ref={tooltipRef}
-            style={{ left: `${tooltipLeft}px` }}
-            className="chart-tooltip chart-tooltip--wide"
+            style={{
+              left: `${tooltipLeft}px`,
+              backgroundColor: '#F5F4F2',
+              color: '#2A3D34',
+              border: '1px solid #D99BA8',
+            }}
+            className="chart-tooltip chart-tooltip--wide rounded-xl shadow-[0_8px_22px_rgba(42,61,52,0.1)]"
           >
             <div className="chart-tooltip-top">
-              <span className="chart-tooltip-label">{hoveredItem.label}</span>
-              <span className="chart-tooltip-badge chart-tooltip-badge--purple">
+              <span className="chart-tooltip-label font-semibold text-[#2A3D34]">
+                {hoveredItem.label}
+              </span>
+              <span
+                style={{ backgroundColor: '#788E6C', color: '#F5F4F2' }}
+                className="chart-tooltip-badge rounded-full px-2 py-0.5 font-semibold"
+              >
                 {hoveredItem.minutes}m
               </span>
             </div>
-            <div className="chart-tooltip-meta">
+            <div className="chart-tooltip-meta text-[#2A3D34]/80">
               <p>
-                Total waktu: <strong>{formatDuration(hoveredItem.minutes)}</strong>
+                Total waktu:{' '}
+                <strong className="text-[#2A3D34]">
+                  {formatDuration(hoveredItem.minutes)}
+                </strong>
               </p>
               <p>
-                Sesi fokus: <strong>{hoveredItem.sessions} sesi</strong>
+                Sesi fokus:{' '}
+                <strong className="text-[#2A3D34]">
+                  {hoveredItem.sessions} sesi
+                </strong>
               </p>
             </div>
           </div>
@@ -217,30 +265,6 @@ export default function DailyFocusChart() {
           const isHovered = hoveredIndex === idx
           const isDimmed = hoveredIndex !== null && !isHovered
 
-          const valueClasses = [
-            'bar-chart-value',
-            isActive ? 'bar-chart-value--active' : '',
-            isHovered ? 'bar-chart-value--hovered-purple' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')
-
-          const barClasses = [
-            'bar-chart-bar',
-            getColorClass(item, idx),
-            isHovered ? 'bar-chart-bar--hovered-purple' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')
-
-          const labelClasses = [
-            'bar-chart-label',
-            isActive ? 'bar-chart-label--active' : '',
-            isHovered ? 'bar-chart-label--hovered' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')
-
           return (
             <div
               key={idx}
@@ -249,13 +273,43 @@ export default function DailyFocusChart() {
               onMouseEnter={(e) => showTooltip(idx, e.currentTarget)}
               onFocus={(e) => showTooltip(idx, e.currentTarget)}
               onBlur={() => setHoveredIndex(null)}
-              className={`bar-chart-col ${isDimmed ? 'bar-chart-col--dimmed' : ''}`}
+              className={`bar-chart-col cursor-pointer transition-opacity ${
+                isDimmed ? 'opacity-55' : 'opacity-100'
+              }`}
             >
-              <span className={valueClasses}>{displayMinutes}m</span>
-              <div className="bar-chart-track bar-chart-track--focus">
-                <div style={{ height: `${heightPercent}%` }} className={barClasses} />
+              <span
+                className={`bar-chart-value ${
+                  isHovered || isActive
+                    ? 'font-bold text-[#2A3D34]'
+                    : 'font-medium text-[#2A3D34]/75'
+                }`}
+              >
+                {displayMinutes}m
+              </span>
+
+              <div
+                style={{ backgroundColor: 'rgba(244, 214, 220, 0.25)' }}
+                className="bar-chart-track bar-chart-track--focus rounded-t-xl"
+              >
+                <div
+                  style={{
+                    height: `${heightPercent}%`,
+                    transition: 'height 120ms ease-out, background-color 180ms ease',
+                    ...getBarStyle(item, idx, isHovered),
+                  }}
+                  className="bar-chart-bar rounded-t-xl"
+                />
               </div>
-              <span className={labelClasses}>{item.label}</span>
+
+              <span
+                className={`bar-chart-label ${
+                  isHovered || isActive
+                    ? 'font-bold text-[#2A3D34]'
+                    : 'font-medium text-[#2A3D34]/70'
+                }`}
+              >
+                {item.label}
+              </span>
             </div>
           )
         })}

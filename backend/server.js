@@ -1,16 +1,15 @@
-
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import pool from './src/config/db.js';
 
 import authRoutes from './src/routes/AuthRoutes.js';
+import dashboardRoutes from './src/routes/DashboardRoutes.js';
 import sessionRoutes from './src/routes/SessionRoutes.js';
 import taskRoutes from './src/routes/TaskRoutes.js';
 import stressRoutes from './src/routes/StressRoutes.js';
 import calendarRoutes from './src/routes/CalendarRoutes.js';
 import notificationRoutes from './src/routes/NotificationRoutes.js';
-import musicRoutes from './src/routes/musicRoutes.js';
 import { startNotificationScheduler } from './src/scheduler/NotificationScheduler.js';
 
 const app = express();
@@ -20,12 +19,12 @@ app.use(express.json());
 
 // Routes
 app.use('/auth', authRoutes);
+app.use('/dashboard', dashboardRoutes);
 app.use('/session', sessionRoutes);
 app.use('/task', taskRoutes);
 app.use('/stress', stressRoutes);
 app.use('/calendar', calendarRoutes);
 app.use('/notification', notificationRoutes);
-app.use('/api', musicRoutes);
 
 // Health Check
 app.get('/health', (req, res) => {

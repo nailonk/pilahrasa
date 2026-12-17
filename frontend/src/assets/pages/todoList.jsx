@@ -1,4 +1,3 @@
-
 import { useState, useRef } from 'react'
 import {
   Plus,
@@ -15,6 +14,22 @@ import { apiFetch } from '../../lib/api'
 import TodoFilterBar from '../components/todo/todoFilterBar'
 import TodoItemCard from '../components/todo/todoItemCard'
 import TodoFormPage from '../components/todo/todoFormPage'
+
+function sortTasksForDisplay(taskList) {
+  return taskList
+    .map((task, index) => ({ task, index }))
+    .sort((a, b) => {
+      const aDone = Boolean(a.task.completed)
+      const bDone = Boolean(b.task.completed)
+
+      if (aDone !== bDone) {
+        return aDone ? 1 : -1
+      }
+
+      return a.index - b.index
+    })
+    .map(item => item.task)
+}
 
 function formatDeadlineDisplay(isoString) {
   if (!isoString) return '-'
@@ -157,23 +172,29 @@ function normalizeFormPayload(p) {
   }
 }
 
-function SummaryCard({ icon: Icon, label, value, description }) {
+function SummaryCard({ icon: Icon, iconClass = 'text-[#2A3D34]', label, value, description }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-xl border border-[#f3e5ef] bg-white p-3 shadow-sm">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#fff0f7] text-[#d66a9f]">
+    <div
+      style={{ backgroundColor: '#F5F4F2' }}
+      className="flex items-center gap-2.5 rounded-2xl border border-[#D99BA8]/75 p-3 shadow-[0_4px_14px_rgba(42,61,52,0.03)]"
+    >
+      <div
+        style={{ backgroundColor: 'rgba(244, 214, 220, 0.55)' }}
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#D99BA8]/70 ${iconClass}`}
+      >
         <Icon size={17} />
       </div>
 
       <div className="min-w-0">
-        <p className="text-[10px] font-medium text-[#96889a]">
+        <p className="text-[10px] font-medium text-[#2A3D34]/70">
           {label}
         </p>
 
-        <p className="text-base font-bold text-[#443447]">
+        <p className="text-base font-bold text-[#2A3D34]">
           {value}
         </p>
 
-        <p className="text-[9px] text-[#a99bab]">
+        <p className="text-[9px] text-[#2A3D34]/60">
           {description}
         </p>
       </div>
@@ -213,20 +234,22 @@ export default function TodoListPage({
 
   const pendingCount = tasks.length - completedCount
 
-  const filteredTasks = tasks.filter(task => {
-    const query = searchQuery.toLowerCase()
+  const filteredTasks = sortTasksForDisplay(
+    tasks.filter(task => {
+      const query = searchQuery.toLowerCase()
 
-    const matchesSearch =
-      task.title?.toLowerCase().includes(query) ||
-      task.description?.toLowerCase().includes(query)
+      const matchesSearch =
+        task.title?.toLowerCase().includes(query) ||
+        task.description?.toLowerCase().includes(query)
 
-    const matchesTab =
-      activeTab === 'Semua' ||
-      (activeTab === 'Belum Selesai' && !task.completed) ||
-      (activeTab === 'Selesai' && task.completed)
+      const matchesTab =
+        activeTab === 'Semua' ||
+        (activeTab === 'Belum Selesai' && !task.completed) ||
+        (activeTab === 'Selesai' && task.completed)
 
-    return matchesSearch && matchesTab
-  })
+      return matchesSearch && matchesTab
+    })
+  )
 
   const handleToggleTask = async id => {
     const task = tasks.find(t => t.id === id)
@@ -453,21 +476,26 @@ export default function TodoListPage({
       {toast && (
         <div
           role="alert"
-          className={`fixed right-5 top-5 z-50 flex max-w-sm items-center gap-2.5 rounded-xl border px-3 py-2.5 text-[11px] font-medium shadow-lg transition-all ${
+          style={
             toast.type === 'success'
-              ? 'border-[#b8326a]/30 bg-[#fff5f9] text-[#7d1843]'
-              : 'border-red-300 bg-red-50 text-red-800'
+              ? { backgroundColor: '#F5F4F2', color: '#2A3D34' }
+              : undefined
+          }
+          className={`fixed right-5 top-5 z-50 flex max-w-sm items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-[11px] font-medium shadow-lg transition-all ${
+            toast.type === 'success'
+              ? 'border-[#D99BA8]'
+              : 'border-[#D99BA8] bg-[#F4D6DC] text-[#2A3D34]'
           }`}
         >
           {toast.type === 'success' ? (
             <CheckCircle2
               size={15}
-              className="shrink-0 text-[#b8326a]"
+              className="shrink-0 text-[#788E6C]"
             />
           ) : (
             <AlertCircle
               size={15}
-              className="shrink-0 text-red-600"
+              className="shrink-0 text-[#2A3D34]"
             />
           )}
 
@@ -478,7 +506,7 @@ export default function TodoListPage({
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="rounded-lg p-1 opacity-70 hover:opacity-100"
+            className="cursor-pointer rounded-lg p-1 text-[#2A3D34]/70 transition hover:bg-[#F4D6DC]/60 hover:text-[#2A3D34]"
             aria-label="Tutup notifikasi"
           >
             <X size={13} />
@@ -500,11 +528,11 @@ export default function TodoListPage({
           {/* Header */}
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
-              <h1 className="text-[20px] font-bold tracking-tight text-[#3d3047]">
+              <h1 className="text-[25px] font-bold tracking-tight text-[#2A3D34]">
                 To-Do List
               </h1>
 
-              <p className="mt-0.5 text-[11px] text-[#887b91]">
+              <p className="mt-1 text-[13px] text-[#2A3D34]/75">
                 Atur dan kelola semua tugasmu dengan lebih mudah.
               </p>
             </div>
@@ -512,15 +540,16 @@ export default function TodoListPage({
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="primary-button inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-[11px] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+              style={{ backgroundColor: '#2A3D34', color: '#F5F4F2' }}
+              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold shadow-sm transition hover:-translate-y-0.5 hover:opacity-95 hover:shadow-md active:scale-95"
             >
-              <Plus size={14} />
+              <Plus size={14} strokeWidth={2.5} />
               <span>Tambah Tugas</span>
             </button>
           </div>
 
           {/* Ringkasan */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <SummaryCard
               icon={ListTodo}
               label="Total Tugas"
@@ -537,6 +566,7 @@ export default function TodoListPage({
 
             <SummaryCard
               icon={CircleCheck}
+              iconClass="text-[#788E6C]"
               label="Selesai"
               value={completedCount}
               description="Tugas yang sudah diselesaikan"
@@ -554,16 +584,19 @@ export default function TodoListPage({
           {/* Daftar tugas */}
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-[13px] font-bold text-[#443447]">
+              <h2 className="text-[13px] font-bold text-[#2A3D34]">
                 Daftar Tugas
               </h2>
             </div>
 
             {isLoading ? (
-              <div className="rounded-xl border border-[#f3e5ef] bg-white p-8 text-center shadow-sm">
-                <div className="mx-auto mb-3 h-7 w-7 animate-spin rounded-full border-2 border-[#f3d5e5] border-t-[#d66a9f]" />
+              <div
+                style={{ backgroundColor: '#F5F4F2' }}
+                className="rounded-2xl border border-[#D99BA8]/75 p-8 text-center shadow-[0_4px_14px_rgba(42,61,52,0.03)]"
+              >
+                <div className="mx-auto mb-3 h-7 w-7 animate-spin rounded-full border-2 border-[#F4D6DC] border-t-[#D99BA8]" />
 
-                <p className="text-[11px] font-medium text-[#887b91]">
+                <p className="text-[11px] font-medium text-[#2A3D34]/75">
                   Memuat daftar tugas...
                 </p>
               </div>
@@ -580,18 +613,24 @@ export default function TodoListPage({
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-[#e9d5e2] bg-white px-4 py-9 text-center">
-                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#fff0f7] text-[#d66a9f]">
+              <div
+                style={{ backgroundColor: '#F5F4F2' }}
+                className="rounded-2xl border border-dashed border-[#D99BA8] px-4 py-9 text-center"
+              >
+                <div
+                  style={{ backgroundColor: 'rgba(244, 214, 220, 0.55)' }}
+                  className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-[#D99BA8]/75 text-[#2A3D34]"
+                >
                   <ListTodo size={21} />
                 </div>
 
-                <h3 className="mb-1 text-[13px] font-bold text-[#443447]">
+                <h3 className="mb-1 text-[13px] font-bold text-[#2A3D34]">
                   {searchQuery || activeTab !== 'Semua'
                     ? 'Tugas tidak ditemukan'
                     : 'Belum ada tugas'}
                 </h3>
 
-                <p className="mx-auto max-w-xs text-[10px] leading-relaxed text-[#96889a]">
+                <p className="mx-auto max-w-xs text-[10px] leading-relaxed text-[#2A3D34]/70">
                   {searchQuery || activeTab !== 'Semua'
                     ? 'Coba ubah kata kunci pencarian atau pilih filter lainnya.'
                     : 'Mulai atur aktivitasmu dengan menambahkan tugas pertama.'}
@@ -601,7 +640,8 @@ export default function TodoListPage({
                   <button
                     type="button"
                     onClick={handleOpenAdd}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#d66a9f] px-3 py-2 text-[10px] font-semibold text-white transition hover:bg-[#c4588d]"
+                    style={{ backgroundColor: '#2A3D34', color: '#F5F4F2' }}
+                    className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-[11px] font-semibold transition hover:opacity-95"
                   >
                     <Plus size={13} />
                     Tambah Tugas

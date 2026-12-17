@@ -1,60 +1,114 @@
+import { ArrowUpRight, Pause, Play } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
-import { Play } from 'lucide-react';
+const DEFAULT_SECONDS = 25 * 60;
 
 export default function PomodoroTimer({ onNavigateToPomodoro }) {
+  const [secondsLeft, setSecondsLeft] = useState(DEFAULT_SECONDS);
+  const [isRunning, setIsRunning] = useState(false);
+
+  useEffect(() => {
+    if (!isRunning) return;
+
+    const interval = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setIsRunning(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [isRunning]);
+
+  const minutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+  const seconds = String(secondsLeft % 60).padStart(2, '0');
+
+  const radius = 34;
+  const circumference = 2 * Math.PI * radius;
+  const progress = (DEFAULT_SECONDS - secondsLeft) / DEFAULT_SECONDS;
+  const strokeDashoffset = circumference * (1 - progress);
+
   return (
-      <section className="panel !rounded-[24px] !border-1 !border-[#edcbd9] !bg-white !p-4 shadow-[0_5px_18px_rgba(166,91,129,0.07)] sm:!p-5">
+    <section className="h-fit rounded-[20px] border border-[#D99BA8]/75 bg-[#F5F4F2] p-4 transition-colors hover:border-[#D99BA8] sm:p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+        
+        {/* Kiri: Indikator Lingkaran & Info */}
+        <div className="flex items-center gap-4">
+          <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center sm:h-[84px] sm:w-[84px]">
+            <svg className="h-full w-full -rotate-90" viewBox="0 0 80 80">
+              <circle
+                cx="40"
+                cy="40"
+                r={radius}
+                fill="none"
+                stroke="#F4D6DC"
+                strokeWidth="5"
+              />
+              <circle
+                cx="40"
+                cy="40"
+                r={radius}
+                fill="none"
+                stroke="#788E6C"
+                strokeWidth="5"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={strokeDashoffset}
+                className="transition-[stroke-dashoffset] duration-500 ease-out"
+              />
+            </svg>
 
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#b83270] px-3 py-1.5 text-[10px] font-bold text-white sm:text-[11px]">
-          Pomodoro Timer
-        </span>
-      </div>
-
-      {/* Konten Timer */}
-      <div className="mt-4 flex flex-row items-center gap-3 sm:mt-6 sm:gap-7">
-
-        {/* Lingkaran Timer */}
-        <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center sm:h-36 sm:w-36">
-          <div className="absolute inset-0 rounded-full bg-[#f3e2eb]" />
-          <div className="absolute inset-[6px] rounded-full bg-white sm:inset-[8px]" />
-
-          <div className="relative z-10 flex flex-col items-center">
-            <span className="font-mono text-[14px] font-extrabold tracking-tight text-[#3d3047] sm:text-[23px]">
-              25:00
+            <span className="absolute text-[15px] font-bold tracking-tight text-[#2A3D34] tabular-nums sm:text-[17px]">
+              {minutes}:{seconds}
             </span>
-            <span className="mt-0.5 text-[9px] font-semibold text-[#a52b64] sm:mt-1 sm:text-[11px]">
-              0%
-            </span>
+          </div>
+
+          <div className="min-w-0">
+            <h2 className="text-[16px] font-semibold leading-snug text-[#2A3D34] sm:text-[17px]">
+              {isRunning ? 'Fokus berjalan' : 'Siap mulai fokus?'}
+            </h2>
+            <p className="mt-0.5 text-[13px] text-[#788E6C]">
+              {isRunning
+                ? 'Selesaikan satu tugas dulu.'
+                : 'Sesi 25 menit untuk satu tugas.'}
+            </p>
           </div>
         </div>
 
-        {/* Informasi Sesi */}
-        <div className="min-w-0 flex-1 text-left">
-          
+        {/* Kanan: Tombol Aksi */}
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsRunning((prev) => !prev)}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#2A3D34] px-4 py-2.5 text-[13px] font-semibold text-[#F5F4F2] transition-colors hover:bg-[#788E6C] active:scale-[0.99] sm:flex-initial"
+          >
+            {isRunning ? (
+              <>
+                <Pause size={14} fill="currentColor" />
+                <span>Jeda</span>
+              </>
+            ) : (
+              <>
+                <Play size={14} fill="currentColor" />
+                <span>Mulai</span>
+              </>
+            )}
+          </button>
 
-          <h2 className="text-[12px] font-bold leading-tight text-[#3d3047] sm:text-[21px]">
-            Siap untuk fokus
-          </h2>
-
-          <p className="mt-1 text-[9px] leading-snug text-[#887b91] sm:mt-2 sm:text-[13px]">
-            Waktunya lebih produktif!
-          </p>
+          <button
+            type="button"
+            onClick={onNavigateToPomodoro}
+            className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#D99BA8]/80 bg-[#F4D6DC]/55 px-3.5 py-2.5 text-[13px] font-medium text-[#2A3D34] transition-colors hover:border-[#D99BA8] hover:bg-[#F4D6DC] active:scale-[0.99]"
+          >
+            <span>Buka</span>
+            <ArrowUpRight size={14} className="text-[#2A3D34]" />
+          </button>
         </div>
 
-        {/* Tombol Navigasi */}
-        <button
-          type="button"
-          onClick={onNavigateToPomodoro}
-          className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full bg-[#b83270] px-3 py-2 text-[9px] font-bold text-white shadow-sm transition hover:bg-[#a52b64] active:scale-95 sm:min-w-[145px] sm:gap-2 sm:px-6 sm:py-3 sm:text-[12px]"
-        >
-          <Play size={12} fill="currentColor" />
-          <span>Buka Pomodoro</span>
-        </button>
       </div>
-
-      
     </section>
   );
 }

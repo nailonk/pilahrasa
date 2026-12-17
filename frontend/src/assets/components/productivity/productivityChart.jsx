@@ -15,7 +15,6 @@ function easeOutCubic(t) {
   return 1 - Math.pow(1 - t, 3)
 }
 
-// Menit -> "1j 15m"
 function formatMinutes(minutes) {
   const m = Math.max(0, Math.round(Number(minutes) || 0))
   const h = Math.floor(m / 60)
@@ -24,13 +23,41 @@ function formatMinutes(minutes) {
   return r > 0 ? `${h}j ${r}m` : `${h}j`
 }
 
-// Warna batang mengikuti nilai; batang tertinggi pink
-function getColorClass(value, isActive) {
-  if (isActive) return 'bar-color-pink'
-  if (value >= 70) return 'bar-color-pink-medium'
-  if (value >= 55) return 'bar-color-lavender'
-  if (value > 0) return 'bar-color-lavender-light'
-  return 'bar-color-pink-soft'
+function getBarStyle(value, isActive, isHovered) {
+  if (isHovered) {
+    return {
+      backgroundColor: '#2A3D34',
+      border: '1px solid #2A3D34',
+    }
+  }
+  if (isActive) {
+    return {
+      backgroundColor: '#D99BA8',
+      border: '1px solid #D99BA8',
+    }
+  }
+  if (value >= 70) {
+    return {
+      backgroundColor: '#F4D6DC',
+      border: '1px solid #D99BA8',
+    }
+  }
+  if (value >= 55) {
+    return {
+      backgroundColor: 'rgba(244, 214, 220, 0.72)',
+      border: '1px solid rgba(217, 155, 168, 0.85)',
+    }
+  }
+  if (value > 0) {
+    return {
+      backgroundColor: 'rgba(244, 214, 220, 0.5)',
+      border: '1px solid rgba(217, 155, 168, 0.7)',
+    }
+  }
+  return {
+    backgroundColor: 'rgba(245, 244, 242, 0.9)',
+    border: '1px solid rgba(217, 155, 168, 0.55)',
+  }
 }
 
 export default function ProductivityChart({ period = 'Minggu', onPeriodChange }) {
@@ -41,7 +68,6 @@ export default function ProductivityChart({ period = 'Minggu', onPeriodChange })
   const [hoveredIndex, setHoveredIndex] = useState(null)
   const tooltipRef = useRef(null)
 
-  // Ambil data dari backend setiap periode berganti
   useEffect(() => {
     const controller = new AbortController()
 
@@ -89,7 +115,6 @@ export default function ProductivityChart({ period = 'Minggu', onPeriodChange })
   const maxValue = Math.max(0, ...data.map((i) => i.value))
   const activeIndex = maxValue > 0 ? data.findIndex((i) => i.value === maxValue) : -1
 
-  // Animasi batang
   useEffect(() => {
     setHoveredIndex(null)
     const targets = data.map((item) => item.value)
@@ -131,7 +156,6 @@ export default function ProductivityChart({ period = 'Minggu', onPeriodChange })
     }
   }, [data])
 
-  // Animasi tooltip
   useEffect(() => {
     const tooltipEl = tooltipRef.current
     if (!tooltipEl || hoveredIndex === null) return
@@ -158,28 +182,47 @@ export default function ProductivityChart({ period = 'Minggu', onPeriodChange })
 
   return (
     <div
-      className="panel chart-panel chart-panel--between"
+      style={{ backgroundColor: '#F5F4F2', color: '#2A3D34' }}
+      className="panel chart-panel chart-panel--between rounded-[20px] border border-[#D99BA8]/75 shadow-[0_4px_14px_rgba(42,61,52,0.03)]"
       onMouseLeave={() => setHoveredIndex(null)}
     >
-      <div className="chart-header chart-header--wide-gap">
+      <div className="chart-header chart-header--wide-gap border-b border-dashed border-[#D99BA8]/80 pb-3">
         <div>
-          <h3 className="chart-title">{TITLES[period] || TITLES.Minggu}</h3>
-          <span className="chart-hint">
+          <h3 className="chart-title font-bold text-[#2A3D34]">
+            {TITLES[period] || TITLES.Minggu}
+          </h3>
+          <span className="chart-hint text-[#2A3D34]/70">
             {error ?? 'Arahkan kursor ke batang untuk melihat detail'}
           </span>
         </div>
 
-        <div className="period-switch">
-          {PERIODS.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => onPeriodChange?.(tab)}
-              className={period === tab ? 'period-active' : ''}
-            >
-              {tab}
-            </button>
-          ))}
+        <div
+          style={{ backgroundColor: 'rgba(244, 214, 220, 0.45)' }}
+          className="period-switch rounded-xl border border-[#D99BA8]/70 p-1"
+        >
+          {PERIODS.map((tab) => {
+            const isSelected = period === tab
+
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => onPeriodChange?.(tab)}
+                style={
+                  isSelected
+                    ? { backgroundColor: '#2A3D34', color: '#F5F4F2' }
+                    : { color: '#2A3D34' }
+                }
+                className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                  isSelected
+                    ? 'period-active shadow-xs'
+                    : 'opacity-75 hover:bg-[#F4D6DC]/65 hover:opacity-100'
+                }`}
+              >
+                {tab}
+              </button>
+            )
+          })}
         </div>
       </div>
 
@@ -191,21 +234,33 @@ export default function ProductivityChart({ period = 'Minggu', onPeriodChange })
         {hoveredItem && (
           <div
             ref={tooltipRef}
-            style={{ left: `${tooltipLeftPercent}%` }}
-            className="chart-tooltip"
+            style={{
+              left: `${tooltipLeftPercent}%`,
+              backgroundColor: '#F5F4F2',
+              color: '#2A3D34',
+              border: '1px solid #D99BA8',
+            }}
+            className="chart-tooltip rounded-xl shadow-[0_8px_22px_rgba(42,61,52,0.1)]"
           >
             <div className="chart-tooltip-top">
-              <span className="chart-tooltip-label">{hoveredItem.label}</span>
-              <span className="chart-tooltip-badge chart-tooltip-badge--pink">
+              <span className="chart-tooltip-label font-semibold text-[#2A3D34]">
+                {hoveredItem.label}
+              </span>
+              <span
+                style={{ backgroundColor: '#788E6C', color: '#F5F4F2' }}
+                className="chart-tooltip-badge rounded-full px-2 py-0.5 font-semibold"
+              >
                 {hoveredItem.value}%
               </span>
             </div>
-            <div className="chart-tooltip-meta">
+            <div className="chart-tooltip-meta text-[#2A3D34]/80">
               <p>
-                Tugas selesai: <strong>{hoveredItem.completed}</strong>
+                Tugas selesai:{' '}
+                <strong className="text-[#2A3D34]">{hoveredItem.completed}</strong>
               </p>
               <p>
-                Waktu fokus: <strong>{hoveredItem.focus}</strong>
+                Waktu fokus:{' '}
+                <strong className="text-[#2A3D34]">{hoveredItem.focus}</strong>
               </p>
             </div>
           </div>
@@ -217,30 +272,6 @@ export default function ProductivityChart({ period = 'Minggu', onPeriodChange })
           const isHovered = hoveredIndex === idx
           const isDimmed = hoveredIndex !== null && !isHovered
 
-          const valueClasses = [
-            'bar-chart-value',
-            isActive ? 'bar-chart-value--active' : '',
-            isHovered ? 'bar-chart-value--hovered-pink' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')
-
-          const barClasses = [
-            'bar-chart-bar',
-            getColorClass(item.value, isActive),
-            isHovered ? 'bar-chart-bar--hovered-pink' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')
-
-          const labelClasses = [
-            'bar-chart-label',
-            isActive ? 'bar-chart-label--active' : '',
-            isHovered ? 'bar-chart-label--hovered' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')
-
           return (
             <div
               key={`${period}-${idx}`}
@@ -248,13 +279,43 @@ export default function ProductivityChart({ period = 'Minggu', onPeriodChange })
               onMouseEnter={() => setHoveredIndex(idx)}
               onFocus={() => setHoveredIndex(idx)}
               onBlur={() => setHoveredIndex(null)}
-              className={`bar-chart-col ${isDimmed ? 'bar-chart-col--dimmed' : ''}`}
+              className={`bar-chart-col cursor-pointer transition-opacity ${
+                isDimmed ? 'opacity-55' : 'opacity-100'
+              }`}
             >
-              <span className={valueClasses}>{displayVal}%</span>
-              <div className="bar-chart-track bar-chart-track--productivity">
-                <div style={{ height: `${displayVal}%` }} className={barClasses} />
+              <span
+                className={`bar-chart-value ${
+                  isHovered || isActive
+                    ? 'font-bold text-[#2A3D34]'
+                    : 'font-medium text-[#2A3D34]/75'
+                }`}
+              >
+                {displayVal}%
+              </span>
+
+              <div
+                style={{ backgroundColor: 'rgba(244, 214, 220, 0.25)' }}
+                className="bar-chart-track bar-chart-track--productivity rounded-t-xl"
+              >
+                <div
+                  style={{
+                    height: `${displayVal}%`,
+                    transition: 'height 120ms ease-out, background-color 180ms ease',
+                    ...getBarStyle(item.value, isActive, isHovered),
+                  }}
+                  className="bar-chart-bar rounded-t-xl"
+                />
               </div>
-              <span className={labelClasses}>{item.label}</span>
+
+              <span
+                className={`bar-chart-label ${
+                  isHovered || isActive
+                    ? 'font-bold text-[#2A3D34]'
+                    : 'font-medium text-[#2A3D34]/70'
+                }`}
+              >
+                {item.label}
+              </span>
             </div>
           )
         })}

@@ -1,4 +1,3 @@
-
 import { useMemo } from 'react'
 import {
   CircleCheck,
@@ -46,6 +45,18 @@ function formatTotalDuration(totalMinutes = 0) {
   return `${hours}j ${minutes}m`
 }
 
+function ProgressIcon(props) {
+  return <CircleCheck size={17} strokeWidth={1.9} className="text-[#788E6C]" {...props} />
+}
+
+function PendingIcon(props) {
+  return <CalendarClock size={17} strokeWidth={1.9} className="text-[#2A3D34]" {...props} />
+}
+
+function FocusClockIcon(props) {
+  return <Clock size={17} strokeWidth={1.9} className="text-[#2A3D34]" {...props} />
+}
+
 export default function Dashboard({
   tasks = [],
   onToggleTask,
@@ -54,9 +65,7 @@ export default function Dashboard({
   onNavigateToPomodoro,
 }) {
   const completed = useMemo(
-    () => tasks.filter(
-      task => task.completed ?? task.status === 'done'
-    ).length,
+    () => tasks.filter(task => task.completed ?? task.status === 'done').length,
     [tasks]
   )
 
@@ -74,28 +83,37 @@ export default function Dashboard({
     return formatTotalDuration(totalMinutes)
   }, [tasks])
 
-  const dateLabel = new Intl.DateTimeFormat('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date())
+  const dateLabel = useMemo(
+    () =>
+      new Intl.DateTimeFormat('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }).format(new Date()),
+    []
+  )
 
   return (
-    <main className="page-content">
-
+    <main
+      style={{ backgroundColor: '#F5F4F2', color: '#2A3D34' }}
+      className="page-content min-w-0 flex-1 bg-[#F5F4F2]"
+    >
       {/* Header Dashboard */}
       <div className="mb-5">
-        <div className="mb-4 flex items-center gap-2 rounded-full border border-[#f3c4d9] bg-[#fdf2f7] px-3 py-2 text-[11px] font-semibold text-[#a52b64] w-fit">
-          <CalendarDays size={16} />
-          {dateLabel}
+        <div
+          style={{ backgroundColor: 'rgba(244, 214, 220, 0.55)' }}
+          className="mb-4 flex w-fit items-center gap-2 rounded-full border border-[#D99BA8]/75 px-3.5 py-2 text-[11px] font-semibold text-[#2A3D34]"
+        >
+          <CalendarDays size={15} className="text-[#788E6C]" />
+          <span>{dateLabel}</span>
         </div>
 
-        <h1 className="text-[25px] font-bold tracking-tight text-[#3d3047]">
+        <h1 className="text-[25px] font-bold tracking-tight text-[#2A3D34]">
           Hallo
         </h1>
 
-        <p className="mt-1 text-[13px] text-[#887b91]">
+        <p className="mt-1 text-[13px] text-[#2A3D34]/75">
           {pending > 0
             ? `Masih ada ${pending} tugas menunggu. Satu sesi fokus dulu, pelan-pelan beres.`
             : 'Semua tugas sudah selesai. Pertahankan produktivitasmu!'}
@@ -104,28 +122,23 @@ export default function Dashboard({
 
       {/* Ringkasan Dashboard */}
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-
         <StatCard
-          icon={CircleCheck}
+          icon={ProgressIcon}
           value={`${progress}%`}
           label={`Progres (${completed}/${tasks.length})`}
-          tone="stat-pink"
         />
 
         <StatCard
-          icon={CalendarClock}
+          icon={PendingIcon}
           value={pending}
           label="Tertunda"
-          tone="stat-orange"
         />
 
         <StatCard
-          icon={Clock}
+          icon={FocusClockIcon}
           value={totalDurationLabel}
           label="Total Fokus"
-          tone="stat-purple"
         />
-
       </div>
 
       {/* Konten Dashboard */}
@@ -137,12 +150,9 @@ export default function Dashboard({
           onViewAll={onNavigateToTodo}
         />
 
-        <UpcomingTasks
-          tasks={tasks}
-          onViewAll={onNavigateToTodo}
-        />
+        <UpcomingTasks tasks={tasks} />
 
-        <PomodoroTimer onNavigateToPomodoro={() => onNavigateToPomodoro()} />
+        <PomodoroTimer onNavigateToPomodoro={() => onNavigateToPomodoro?.()} />
         <ProductivityChart />
       </div>
     </main>

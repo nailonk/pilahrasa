@@ -1,5 +1,3 @@
-
-/* Pola titik pastel lembut */
 .pastel-dot-bg {
   background-image:
     radial-gradient(
@@ -15,7 +13,6 @@
 
   background-size: 24px 24px;
 }
-
 
 /* timer card */
 .timer-card {
@@ -59,9 +56,7 @@
   }
 }
 
-/* ==============================
-   TODO LIST PAGE
-================================ */
+/* TODO LIST PAGE */
 
 .todo-page {
   font-family: 'Plus Jakarta Sans', sans-serif;

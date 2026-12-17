@@ -186,58 +186,71 @@ export default function AccountSettings({
     }
   }
 
+  const inputClass =
+    'w-full rounded-xl border border-[#D99BA8]/75 bg-[#faf9f7] px-4 py-3 pr-12 text-[13px] text-[#2A3D34] placeholder:text-[#2A3D34]/45 outline-none transition focus:border-[#D99BA8] focus:bg-[#F5F4F2] focus:ring-2 focus:ring-[#F4D6DC]'
+
   return (
     <main className="page-content">
-      <div className="panel mx-auto max-w-2xl p-6 sm:p-8">
-
+      <div
+        style={{ backgroundColor: '#F5F4F2', color: '#2A3D34' }}
+        className="panel mx-auto max-w-2xl rounded-[20px] border border-[#D99BA8]/75 p-6 shadow-[0_4px_14px_rgba(42,61,52,0.03)] sm:p-8"
+      >
         <button
           type="button"
           onClick={onBack}
-          className="mb-6 flex items-center gap-2 text-sm font-medium text-[#887b91] hover:text-pink-600"
+          className="mb-6 inline-flex cursor-pointer items-center gap-2 text-[13px] font-medium text-[#2A3D34]/75 transition hover:text-[#2A3D34]"
         >
-          <ArrowLeft size={17} />
+          <ArrowLeft size={17} className="text-[#D99BA8]" />
           Kembali
         </button>
 
-        <div className="mb-6">
-          <p className="text-xs font-semibold uppercase tracking-[.18em] text-pink-400">
+        <div className="mb-6 border-b border-dashed border-[#D99BA8]/80 pb-5">
+          <p className="text-xs font-semibold uppercase tracking-[.18em] text-[#2A3D34]/65">
             PilahRasa
           </p>
 
-          <h1 className="mt-2 text-2xl font-bold text-[#4a3b53]">
+          <h1 className="mt-2 text-[25px] font-bold tracking-tight text-[#2A3D34]">
             Pengaturan Akun
           </h1>
 
-          <p className="mt-2 text-sm text-[#887b91]">
+          <p className="mt-2 text-[13px] text-[#2A3D34]/75">
             Kelola informasi dan metode login akun PilahRasa kamu.
           </p>
         </div>
 
         {/* INFORMASI EMAIL */}
-        <div className="mb-6 rounded-xl border border-[#f5dce9] bg-[#fff9fc] p-4">
-          <p className="text-xs text-[#887b91]">
+        <div
+          style={{ backgroundColor: 'rgba(244, 214, 220, 0.35)' }}
+          className="mb-5 rounded-xl border border-[#D99BA8]/75 p-4"
+        >
+          <p className="text-xs text-[#2A3D34]/70">
             Email akun
           </p>
 
-          <p className="mt-1 break-all text-sm font-semibold text-[#4a3b53]">
+          <p className="mt-1 break-all text-[13px] font-semibold text-[#2A3D34]">
             {email}
           </p>
         </div>
 
         {/* STATUS GOOGLE CALENDAR */}
-        <div className="mb-6 rounded-xl border border-[#f5dce9] bg-[#fff9fc] p-4">
+        <div
+          style={{ backgroundColor: 'rgba(244, 214, 220, 0.35)' }}
+          className="mb-6 rounded-xl border border-[#D99BA8]/75 p-4"
+        >
           <div className="flex items-center gap-3">
-
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pink-100 text-pink-500">
+            <div
+              style={{ backgroundColor: '#F4D6DC' }}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D99BA8]/75 text-[#2A3D34]"
+            >
               <CalendarDays size={20} />
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-[#4a3b53]">
+              <p className="text-[13px] font-semibold text-[#2A3D34]">
                 Google Calendar
               </p>
 
-              <p className="mt-1 text-xs text-[#887b91]">
+              <p className="mt-1 text-xs text-[#2A3D34]/70">
                 {calendarLoading
                   ? 'Sedang memeriksa koneksi kalender...'
                   : calendarConnected
@@ -248,30 +261,30 @@ export default function AccountSettings({
 
             {!calendarLoading && (
               <span
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
+                style={
                   calendarConnected
-                    ? 'bg-green-100 text-green-700'
-                    : 'bg-gray-100 text-gray-500'
-                }`}
+                    ? { backgroundColor: 'rgba(120, 142, 108, 0.16)', color: '#2A3D34' }
+                    : { backgroundColor: '#F5F4F2', color: 'rgba(42, 61, 52, 0.65)' }
+                }
+                className="shrink-0 rounded-full border border-[#D99BA8]/75 px-3 py-1 text-xs font-semibold"
               >
                 {calendarConnected ? 'Aktif' : 'Tidak aktif'}
               </span>
             )}
-
           </div>
         </div>
 
         {/* STATUS PASSWORD */}
         <div className="mb-5">
           <div className="flex items-center gap-2">
-            <Lock size={18} className="text-pink-500" />
+            <Lock size={18} className="text-[#D99BA8]" />
 
-            <h2 className="font-semibold text-[#4a3b53]">
+            <h2 className="text-[14px] font-bold text-[#2A3D34]">
               Keamanan Password
             </h2>
           </div>
 
-          <p className="mt-2 text-sm text-[#887b91]">
+          <p className="mt-2 text-[13px] text-[#2A3D34]/75">
             {checkingAccount
               ? 'Memeriksa metode login akun...'
               : hasPassword
@@ -283,11 +296,10 @@ export default function AccountSettings({
         {/* FORM PASSWORD */}
         {!checkingAccount && hasPassword !== null && (
           <form onSubmit={handleSubmit} className="space-y-4">
-
             {/* PASSWORD SAAT INI */}
             {hasPassword && (
               <div>
-                <label className="mb-2 block text-sm font-medium text-[#4a3b53]">
+                <label className="mb-2 block text-[13px] font-medium text-[#2A3D34]">
                   Password saat ini
                 </label>
 
@@ -300,7 +312,7 @@ export default function AccountSettings({
                     }
                     placeholder="Masukkan password saat ini"
                     autoComplete="current-password"
-                    className="w-full rounded-xl border border-[#eadce8] bg-white px-4 py-3 pr-12 text-sm outline-none focus:border-pink-400"
+                    className={inputClass}
                     required
                   />
 
@@ -309,7 +321,7 @@ export default function AccountSettings({
                     onClick={() =>
                       setShowCurrentPassword(!showCurrentPassword)
                     }
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#887b91]"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer text-[#2A3D34]/65 transition hover:text-[#2A3D34]"
                     aria-label={
                       showCurrentPassword
                         ? 'Sembunyikan password'
@@ -326,7 +338,7 @@ export default function AccountSettings({
 
             {/* PASSWORD BARU */}
             <div>
-              <label className="mb-2 block text-sm font-medium text-[#4a3b53]">
+              <label className="mb-2 block text-[13px] font-medium text-[#2A3D34]">
                 {hasPassword ? 'Password baru' : 'Buat password'}
               </label>
 
@@ -337,7 +349,7 @@ export default function AccountSettings({
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Minimal 8 karakter"
                   autoComplete="new-password"
-                  className="w-full rounded-xl border border-[#eadce8] bg-white px-4 py-3 pr-12 text-sm outline-none focus:border-pink-400"
+                  className={inputClass}
                   minLength={8}
                   required
                 />
@@ -345,7 +357,7 @@ export default function AccountSettings({
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#887b91]"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer text-[#2A3D34]/65 transition hover:text-[#2A3D34]"
                   aria-label={
                     showPassword
                       ? 'Sembunyikan password'
@@ -361,7 +373,7 @@ export default function AccountSettings({
 
             {/* KONFIRMASI PASSWORD */}
             <div>
-              <label className="mb-2 block text-sm font-medium text-[#4a3b53]">
+              <label className="mb-2 block text-[13px] font-medium text-[#2A3D34]">
                 Konfirmasi password baru
               </label>
 
@@ -374,7 +386,7 @@ export default function AccountSettings({
                   }
                   placeholder="Ulangi password baru"
                   autoComplete="new-password"
-                  className="w-full rounded-xl border border-[#eadce8] bg-white px-4 py-3 pr-12 text-sm outline-none focus:border-pink-400"
+                  className={inputClass}
                   minLength={8}
                   required
                 />
@@ -384,7 +396,7 @@ export default function AccountSettings({
                   onClick={() =>
                     setShowConfirmPassword(!showConfirmPassword)
                   }
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#887b91]"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer text-[#2A3D34]/65 transition hover:text-[#2A3D34]"
                   aria-label={
                     showConfirmPassword
                       ? 'Sembunyikan password'
@@ -402,7 +414,8 @@ export default function AccountSettings({
             {errorMessage && (
               <p
                 role="alert"
-                className="rounded-lg bg-red-50 p-3 text-sm text-red-600"
+                style={{ backgroundColor: '#F4D6DC', color: '#2A3D34' }}
+                className="rounded-xl border border-[#D99BA8] p-3 text-[13px] font-medium"
               >
                 {errorMessage}
               </p>
@@ -412,9 +425,10 @@ export default function AccountSettings({
             {message && (
               <p
                 role="status"
-                className="flex items-center gap-2 rounded-lg bg-green-50 p-3 text-sm text-green-700"
+                style={{ backgroundColor: 'rgba(120, 142, 108, 0.16)', color: '#2A3D34' }}
+                className="flex items-center gap-2 rounded-xl border border-[#788E6C]/50 p-3 text-[13px] font-medium"
               >
-                <CheckCircle size={17} />
+                <CheckCircle size={17} className="shrink-0 text-[#788E6C]" />
                 {message}
               </p>
             )}
@@ -422,7 +436,8 @@ export default function AccountSettings({
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-xl bg-pink-500 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-pink-600 disabled:cursor-not-allowed disabled:opacity-60"
+              style={{ backgroundColor: '#2A3D34', color: '#F5F4F2' }}
+              className="w-full cursor-pointer rounded-xl px-5 py-3 text-[13px] font-semibold transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading
                 ? 'Memproses...'
@@ -430,12 +445,11 @@ export default function AccountSettings({
                   ? 'Ubah Password'
                   : 'Buat Password'}
             </button>
-
           </form>
         )}
 
         {checkingAccount && (
-          <p className="text-sm text-gray-500">
+          <p className="text-[13px] text-[#2A3D34]/70">
             Memuat pengaturan akun...
           </p>
         )}
@@ -443,12 +457,12 @@ export default function AccountSettings({
         {!checkingAccount && hasPassword === null && errorMessage && (
           <p
             role="alert"
-            className="rounded-lg bg-red-50 p-3 text-sm text-red-600"
+            style={{ backgroundColor: '#F4D6DC', color: '#2A3D34' }}
+            className="rounded-xl border border-[#D99BA8] p-3 text-[13px] font-medium"
           >
             {errorMessage}
           </p>
         )}
-
       </div>
     </main>
   )

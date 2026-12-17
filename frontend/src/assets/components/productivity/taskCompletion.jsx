@@ -15,7 +15,6 @@ export default function TaskCompletionDonut() {
   const [hoveredSegment, setHoveredSegment] = useState(null)
   const tooltipRef = useRef(null)
 
-  // Ambil data donut dari backend
   useEffect(() => {
     const controller = new AbortController()
 
@@ -28,7 +27,6 @@ export default function TaskCompletionDonut() {
           signal: controller.signal,
         })
 
-        // Kalau apiFetch mengembalikan Response, ubah ke JSON
         if (json && typeof json.json === 'function') {
           if (!json.ok) throw new Error(`Request gagal (${json.status})`)
           json = await json.json()
@@ -127,12 +125,15 @@ export default function TaskCompletionDonut() {
 
   return (
     <div
-      className="panel chart-panel chart-panel--between"
+      style={{ backgroundColor: 'rgba(244, 214, 220, 0.45)', color: '#2A3D34' }}
+      className="panel chart-panel chart-panel--between rounded-[20px] border border-[#D99BA8]/80 shadow-[0_4px_14px_rgba(42,61,52,0.03)]"
       onMouseLeave={() => setHoveredSegment(null)}
     >
       <div>
-        <h3 className="chart-title">Tugas Selesai vs Belum Selesai</h3>
-        <p className="chart-hint">
+        <h3 className="chart-title font-bold text-[#2A3D34]">
+          Tugas Selesai vs Belum Selesai
+        </h3>
+        <p className="chart-hint text-[#2A3D34]/75">
           {error ?? 'Arahkan kursor ke lingkaran atau kartu untuk detail'}
         </p>
       </div>
@@ -141,27 +142,33 @@ export default function TaskCompletionDonut() {
         {hoveredSegment && total > 0 && (
           <div
             ref={tooltipRef}
-            style={{ left: isCompletedHovered ? '32%' : '68%' }}
-            className="chart-tooltip chart-tooltip--donut"
+            style={{
+              left: isCompletedHovered ? '32%' : '68%',
+              backgroundColor: '#F5F4F2',
+              color: '#2A3D34',
+              border: '1px solid #D99BA8',
+            }}
+            className="chart-tooltip chart-tooltip--donut rounded-xl shadow-[0_8px_22px_rgba(42,61,52,0.1)]"
           >
             <div className="chart-tooltip-top chart-tooltip-top--tight">
-              <span className="chart-tooltip-label">
+              <span className="chart-tooltip-label font-semibold text-[#2A3D34]">
                 {isCompletedHovered ? 'Tugas Selesai' : 'Belum Selesai'}
               </span>
               <span
-                className={`chart-tooltip-badge ${
+                style={
                   isCompletedHovered
-                    ? 'chart-tooltip-badge--pink'
-                    : 'chart-tooltip-badge--purple'
-                }`}
+                    ? { backgroundColor: '#788E6C', color: '#F5F4F2' }
+                    : { backgroundColor: '#D99BA8', color: '#2A3D34' }
+                }
+                className="chart-tooltip-badge rounded-full px-2 py-0.5 font-semibold"
               >
                 {isCompletedHovered ? `${targetPercentage}%` : `${pendingPercentage}%`}
               </span>
             </div>
-            <div className="chart-tooltip-meta">
+            <div className="chart-tooltip-meta text-[#2A3D34]/80">
               <p>
                 Jumlah:{' '}
-                <strong>
+                <strong className="text-[#2A3D34]">
                   {isCompletedHovered ? finalCompleted : finalPending} dari {total} tugas
                 </strong>
               </p>
@@ -176,7 +183,7 @@ export default function TaskCompletionDonut() {
               cy="64"
               r={radius}
               fill="transparent"
-              stroke="#c9b3e8"
+              stroke="#D99BA8"
               strokeWidth={isPendingHovered ? '18' : '15'}
               strokeDasharray={`${pendingArcLength} ${circumference}`}
               strokeDashoffset={-completedArcLength}
@@ -195,7 +202,7 @@ export default function TaskCompletionDonut() {
               cy="64"
               r={radius}
               fill="transparent"
-              stroke="#f29cc1"
+              stroke="#788E6C"
               strokeWidth={isCompletedHovered ? '18' : '15'}
               strokeDasharray={`${completedArcLength} ${circumference}`}
               strokeDashoffset={0}
@@ -211,8 +218,12 @@ export default function TaskCompletionDonut() {
           </svg>
 
           <div className="donut-center">
-            <span className="donut-center-value">{centerValue}</span>
-            <span className="donut-center-label">{centerLabel}</span>
+            <span className="donut-center-value font-bold text-[#2A3D34]">
+              {centerValue}
+            </span>
+            <span className="donut-center-label text-[#2A3D34]/75">
+              {centerLabel}
+            </span>
           </div>
         </div>
       </div>
@@ -223,18 +234,24 @@ export default function TaskCompletionDonut() {
           onMouseEnter={() => setHoveredSegment('completed')}
           onFocus={() => setHoveredSegment('completed')}
           onBlur={() => setHoveredSegment(null)}
-          className={`donut-legend-card donut-legend-card--completed ${
+          style={{ backgroundColor: '#F5F4F2' }}
+          className={`donut-legend-card donut-legend-card--completed rounded-2xl border border-[#D99BA8]/75 ${
             isCompletedHovered
-              ? 'donut-legend-card--hovered-completed'
+              ? 'ring-1 ring-[#788E6C]'
               : isPendingHovered
-                ? 'donut-legend-card--dimmed'
+                ? 'opacity-65'
                 : ''
           }`}
         >
-          <span className="donut-legend-dot donut-legend-dot--completed" />
+          <span
+            style={{ backgroundColor: '#788E6C' }}
+            className="donut-legend-dot"
+          />
           <div>
-            <p className="donut-legend-label">Selesai</p>
-            <p className="donut-legend-count">{loading ? '-' : finalCompleted} Tugas</p>
+            <p className="donut-legend-label text-[#2A3D34]/75">Selesai</p>
+            <p className="donut-legend-count font-bold text-[#2A3D34]">
+              {loading ? '-' : finalCompleted} Tugas
+            </p>
           </div>
         </div>
 
@@ -243,18 +260,24 @@ export default function TaskCompletionDonut() {
           onMouseEnter={() => setHoveredSegment('pending')}
           onFocus={() => setHoveredSegment('pending')}
           onBlur={() => setHoveredSegment(null)}
-          className={`donut-legend-card donut-legend-card--pending ${
+          style={{ backgroundColor: '#F5F4F2' }}
+          className={`donut-legend-card donut-legend-card--pending rounded-2xl border border-[#D99BA8]/75 ${
             isPendingHovered
-              ? 'donut-legend-card--hovered-pending'
+              ? 'ring-1 ring-[#D99BA8]'
               : isCompletedHovered
-                ? 'donut-legend-card--dimmed'
+                ? 'opacity-65'
                 : ''
           }`}
         >
-          <span className="donut-legend-dot donut-legend-dot--pending" />
+          <span
+            style={{ backgroundColor: '#D99BA8' }}
+            className="donut-legend-dot"
+          />
           <div>
-            <p className="donut-legend-label">Belum Selesai</p>
-            <p className="donut-legend-count">{loading ? '-' : finalPending} Tugas</p>
+            <p className="donut-legend-label text-[#2A3D34]/75">Belum Selesai</p>
+            <p className="donut-legend-count font-bold text-[#2A3D34]">
+              {loading ? '-' : finalPending} Tugas
+            </p>
           </div>
         </div>
       </div>

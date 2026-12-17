@@ -23,13 +23,11 @@ const calculateProductivityScore = (completed, pending) => {
   return `${Math.min(100, Math.max(0, percentage))}%`
 }
 
-// Menit -> "6j 40m"
 const formatMinutes = (minutes) => {
   const m = Math.max(0, Math.round(Number(minutes) || 0))
   return `${Math.floor(m / 60)}j ${m % 60}m`
 }
 
-// Pesan ringkasan sesuai kondisi data asli
 const getInsightMessage = ({ completed, pending, score }) => {
   if (completed + pending === 0) {
     return 'Belum ada tugas pada periode ini. Tambahkan tugas di To-Do List untuk mulai memantau produktivitasmu.'
@@ -64,7 +62,6 @@ export default function ProductivityPage() {
           { signal: controller.signal }
         )
 
-        // Kalau apiFetch mengembalikan Response, ubah ke JSON
         if (json && typeof json.json === 'function') {
           if (!json.ok) throw new Error(`Request gagal (${json.status})`)
           json = await json.json()
@@ -80,7 +77,6 @@ export default function ProductivityPage() {
         const score =
           payload.score ?? calculateProductivityScore(completed, pending)
 
-        // Waktu fokus: terima string siap pakai, atau angka menit
         let focusTime = EMPTY_STATS.focusTime
         if (typeof payload.focusTime === 'string') {
           focusTime = payload.focusTime
@@ -133,28 +129,38 @@ export default function ProductivityPage() {
   return (
     <main ref={pageRef} className="page-content">
       <div data-animate="page-item" className="mb-4">
-        <h1 className="text-[25px] font-bold tracking-tight text-[#3d3047]">Produktivitas</h1>
-        <p className="text-[13px] text-[#887b91]">
+        <h1 className="text-[25px] font-bold tracking-tight text-[#2A3D34]">
+          Produktivitas
+        </h1>
+        <p className="text-[13px] text-[#2A3D34]/75">
           Pantau perkembangan dan kebiasaan produktifmu.
         </p>
-        {error && <p className="mt-1 text-[12px] text-[#d46b6b]">{error}</p>}
+        {error && (
+          <p className="mt-1 text-[12px] font-medium text-[#2A3D34]">
+            {error}
+          </p>
+        )}
       </div>
 
       <div
         data-animate="page-item"
-        className="mb-4 flex items-center gap-3.5 rounded-2xl border border-[#f5d9e5] bg-[#fff2f7] px-4 py-3.5"
+        style={{ backgroundColor: 'rgba(244, 214, 220, 0.45)', color: '#2A3D34' }}
+        className="mb-4 flex items-center gap-3.5 rounded-2xl border border-[#D99BA8]/80 px-4 py-3.5 shadow-[0_4px_14px_rgba(42,61,52,0.03)]"
       >
-        <div className="grid h-8 w-8 flex-none place-items-center rounded-full bg-white text-[#d46b9a] shadow-xs">
+        <div
+          style={{ backgroundColor: '#F5F4F2' }}
+          className="grid h-8 w-8 flex-none place-items-center rounded-full border border-[#D99BA8]/75 text-[#788E6C] shadow-2xs"
+        >
           <TrendingUp size={15} />
         </div>
-        <p className="text-[12px] font-medium text-[#5c3e52]">
+        <p className="text-[12px] font-medium text-[#2A3D34]">
           {loading ? 'Memuat data produktivitasmu...' : getInsightMessage(taskStats)}
         </p>
       </div>
 
       <div
         data-animate="page-item"
-        className={`mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4 transition-opacity ${
+        className={`mb-4 grid grid-cols-2 gap-3 transition-opacity xl:grid-cols-4 ${
           loading ? 'opacity-60' : 'opacity-100'
         }`}
       >

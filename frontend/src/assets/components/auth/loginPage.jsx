@@ -117,14 +117,29 @@ export default function LoginPage({
     }
   }
 
+  const inputClass =
+    'w-full rounded-xl border border-[#D99BA8]/75 bg-[#faf9f7] py-3 pl-10 pr-10 text-[13px] text-[#2A3D34] placeholder:text-[#2A3D34]/45 outline-none transition focus:border-[#D99BA8] focus:bg-[#F5F4F2] focus:ring-2 focus:ring-[#F4D6DC]'
+
   return (
-    <div className="flex min-h-screen w-full bg-white">
+    <div
+      style={{ backgroundColor: '#F5F4F2', color: '#2A3D34' }}
+      className="flex min-h-screen w-full"
+    >
       {/* SISI KIRI */}
-      <div className="hidden lg:flex lg:w-1/2 flex-col justify-between bg-[#fff9fc] p-12 border-r border-[#f8eef3] relative overflow-hidden">
+      <div
+        style={{
+          background:
+            'linear-gradient(155deg, #F5F4F2 0%, rgba(244, 214, 220, 0.35) 100%)',
+        }}
+        className="relative hidden flex-col justify-between overflow-hidden border-r border-[#D99BA8]/75 p-12 lg:flex lg:w-1/2"
+      >
         <div>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0f5] border border-[#fce4ee]">
+              <div
+                style={{ backgroundColor: '#F4D6DC' }}
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D99BA8]/75"
+              >
                 <img
                   src="/images/logo.png"
                   alt="Logo"
@@ -132,7 +147,7 @@ export default function LoginPage({
                 />
               </div>
 
-              <span className="text-[17px] font-bold tracking-tight text-[#3b2d45]">
+              <span className="text-[17px] font-bold tracking-tight text-[#2A3D34]">
                 pilahrasa
               </span>
             </div>
@@ -141,56 +156,77 @@ export default function LoginPage({
               <button
                 type="button"
                 onClick={onNavigateLanding}
-                className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#887b91] transition hover:text-[#3d3047]"
+                className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-[#2A3D34]/75 transition hover:text-[#2A3D34]"
               >
-                <ArrowLeft size={14} /> Kembali ke Beranda
+                <ArrowLeft size={14} className="text-[#D99BA8]" /> Kembali ke Beranda
               </button>
             )}
           </div>
 
           <div className="mt-24 max-w-lg">
-            <h1 className="text-[36px] font-extrabold leading-tight tracking-tight text-[#3d3047]">
+            <h1 className="text-[36px] font-extrabold leading-tight tracking-tight text-[#2A3D34]">
               Mulai Hari Produktifmu!
             </h1>
 
-            <p className="mt-3 text-[14px] leading-relaxed text-[#887b91]">
+            <p className="mt-3 text-[14px] leading-relaxed text-[#2A3D34]/75">
               Kelola tugas, atur waktu fokus, dan capai tujuanmu dengan lebih terorganisir.
             </p>
 
-            <div className="mt-8 rounded-2xl border border-[#f5d9e5] bg-white p-5 shadow-[0_10px_30px_rgba(239,160,197,0.12)]">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-[13px] font-bold text-[#3d3047]">
+            <div
+              style={{ backgroundColor: '#F5F4F2' }}
+              className="mt-8 rounded-2xl border border-[#D99BA8]/80 p-5 shadow-[0_8px_24px_rgba(42,61,52,0.05)]"
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <span className="text-[13px] font-bold text-[#2A3D34]">
                   Target Fokus Hari Ini
                 </span>
 
-                <span className="rounded-full bg-[#f6f3fc] px-2.5 py-0.5 text-[10px] font-semibold text-[#8b79b3]">
+                <span
+                  style={{ backgroundColor: '#F4D6DC' }}
+                  className="rounded-full border border-[#D99BA8]/70 px-2.5 py-0.5 text-[10px] font-semibold text-[#2A3D34]"
+                >
                   25:00
                 </span>
               </div>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between rounded-xl border border-[#f2e8ef] bg-[#fffbfe] p-3">
+                <div
+                  style={{ backgroundColor: 'rgba(244, 214, 220, 0.3)' }}
+                  className="flex items-center justify-between rounded-xl border border-[#D99BA8]/65 p-3"
+                >
                   <div className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-[#48bb78]" />
-                    <span className="text-[12px] font-medium text-[#44364d]">
+                    <span
+                      style={{ backgroundColor: '#788E6C' }}
+                      className="h-2 w-2 rounded-full"
+                    />
+                    <span className="text-[12px] font-medium text-[#2A3D34]/75 line-through">
                       Menyusun Laporan Mingguan
                     </span>
                   </div>
 
-                  <span className="rounded-full bg-[#e6f4ea] px-2 py-0.5 text-[9px] font-semibold text-[#137333]">
+                  <span
+                    style={{ backgroundColor: 'rgba(120, 142, 108, 0.16)' }}
+                    className="rounded-full border border-[#788E6C]/45 px-2 py-0.5 text-[9px] font-semibold text-[#2A3D34]"
+                  >
                     Selesai
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between rounded-xl border border-[#f2e8ef] bg-[#fffbfe] p-3">
+                <div
+                  style={{ backgroundColor: 'rgba(244, 214, 220, 0.3)' }}
+                  className="flex items-center justify-between rounded-xl border border-[#D99BA8]/65 p-3"
+                >
                   <div className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full border border-[#d46b9a]" />
-                    <span className="text-[12px] font-medium text-[#44364d]">
+                    <span className="h-2 w-2 rounded-full border border-[#D99BA8]" />
+                    <span className="text-[12px] font-medium text-[#2A3D34]">
                       Revisi Presentasi Klien
                     </span>
                   </div>
 
-                  <span className="rounded-full bg-[#fce8e6] px-2 py-0.5 text-[9px] font-semibold text-[#c5221f]">
+                  <span
+                    style={{ backgroundColor: '#F4D6DC' }}
+                    className="rounded-full border border-[#D99BA8]/80 px-2 py-0.5 text-[9px] font-semibold text-[#2A3D34]"
+                  >
                     Mendesak
                   </span>
                 </div>
@@ -199,44 +235,50 @@ export default function LoginPage({
           </div>
         </div>
 
-        <p className="text-[11px] text-[#a99eb2]">
+        <p className="text-[11px] text-[#2A3D34]/65">
           Tenang, terarah, dan produktif setiap hari bersama pilahrasa.
         </p>
       </div>
 
       {/* SISI KANAN */}
-      <div className="flex w-full lg:w-1/2 items-center justify-center p-8 sm:p-12">
+      <div className="flex w-full items-center justify-center p-8 sm:p-12 lg:w-1/2">
         <div className="w-full max-w-[420px]">
           {onNavigateLanding && (
             <button
               type="button"
               onClick={onNavigateLanding}
-              className="mb-6 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#887b91] transition hover:text-[#3d3047] lg:hidden"
+              className="mb-6 inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-[#2A3D34]/75 transition hover:text-[#2A3D34] lg:hidden"
             >
-              <ArrowLeft size={14} /> Kembali ke Beranda
+              <ArrowLeft size={14} className="text-[#D99BA8]" /> Kembali ke Beranda
             </button>
           )}
 
           <div className="mb-8">
-            <h2 className="text-[26px] font-bold tracking-tight text-[#3d3047]">
+            <h2 className="text-[26px] font-bold tracking-tight text-[#2A3D34]">
               Selamat Datang Kembali!
             </h2>
 
-            <p className="mt-1 text-[13px] text-[#887b91]">
+            <p className="mt-1 text-[13px] text-[#2A3D34]/75">
               Masuk ke akun pilahrasa untuk melanjutkan aktivitasmu.
             </p>
           </div>
 
           {/* PESAN ERROR */}
           {errorMsg && (
-            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-600">
+            <div
+              style={{ backgroundColor: '#F4D6DC', color: '#2A3D34' }}
+              className="mb-4 rounded-xl border border-[#D99BA8] px-3.5 py-2.5 text-[12px] font-medium"
+            >
               {errorMsg}
             </div>
           )}
 
           {/* PESAN SUKSES */}
           {successMsg && (
-            <div className="mb-4 rounded-xl border border-green-200 bg-green-50 px-3.5 py-2.5 text-[12px] text-green-700">
+            <div
+              style={{ backgroundColor: 'rgba(120, 142, 108, 0.16)', color: '#2A3D34' }}
+              className="mb-4 rounded-xl border border-[#788E6C]/50 px-3.5 py-2.5 text-[12px] font-medium"
+            >
               {successMsg}
             </div>
           )}
@@ -244,14 +286,14 @@ export default function LoginPage({
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* EMAIL */}
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#44364d]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#2A3D34]">
                 Email
               </label>
 
               <div className="relative">
                 <Mail
                   size={16}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D99BA8]"
                 />
 
                 <input
@@ -266,21 +308,21 @@ export default function LoginPage({
                       email: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-[#f2e8ef] bg-[#fffbfe] py-3 pl-10 pr-4 text-[13px] text-[#44364d] placeholder-[#b2a6b8] outline-none transition focus:border-[#efa0c5] focus:bg-white"
+                  className={`${inputClass} pr-4`}
                 />
               </div>
             </div>
 
             {/* PASSWORD */}
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#44364d]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#2A3D34]">
                 Password
               </label>
 
               <div className="relative">
                 <Lock
                   size={16}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D99BA8]"
                 />
 
                 <input
@@ -295,13 +337,13 @@ export default function LoginPage({
                       password: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-[#f2e8ef] bg-[#fffbfe] py-3 pl-10 pr-10 text-[13px] text-[#44364d] placeholder-[#b2a6b8] outline-none transition focus:border-[#efa0c5] focus:bg-white"
+                  className={inputClass}
                 />
 
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#9c91a1]"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer text-[#2A3D34]/65 transition hover:text-[#2A3D34]"
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -321,12 +363,13 @@ export default function LoginPage({
                       rememberMe: e.target.checked,
                     })
                   }
-                  className="h-4 w-4 rounded border-[#f2e8ef] accent-[#efa0c5] cursor-pointer"
+                  style={{ accentColor: '#2A3D34' }}
+                  className="h-4 w-4 cursor-pointer rounded border-[#D99BA8]"
                 />
 
                 <label
                   htmlFor="remember"
-                  className="text-[12px] text-[#887b91] cursor-pointer"
+                  className="cursor-pointer text-[12px] text-[#2A3D34]/75"
                 >
                   Ingat Saya
                 </label>
@@ -336,7 +379,7 @@ export default function LoginPage({
                 type="button"
                 disabled={resetLoading}
                 onClick={handleForgotPassword}
-                className="text-[12px] font-semibold text-[#a75c83] hover:underline disabled:opacity-60"
+                className="cursor-pointer text-[12px] font-semibold text-[#2A3D34] underline-offset-4 hover:underline disabled:opacity-60"
               >
                 {resetLoading ? 'Mengirim...' : 'Lupa Password?'}
               </button>
@@ -346,7 +389,8 @@ export default function LoginPage({
             <button
               type="submit"
               disabled={loading || googleLoading || resetLoading}
-              className="w-full rounded-xl bg-[#f3c6db] py-3 text-[13px] font-semibold text-[#492d40] transition hover:bg-[#efa0c5] shadow-sm mt-2 disabled:opacity-60"
+              style={{ backgroundColor: '#2A3D34', color: '#F5F4F2' }}
+              className="mt-2 w-full cursor-pointer rounded-xl py-3 text-[13px] font-semibold shadow-2xs transition hover:opacity-95 disabled:opacity-60"
             >
               {loading ? 'Memproses...' : 'Masuk'}
             </button>
@@ -355,10 +399,13 @@ export default function LoginPage({
           {/* PEMISAH */}
           <div className="relative my-6 text-center">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-[#f2e8ef]" />
+              <div className="w-full border-t border-[#D99BA8]/70" />
             </div>
 
-            <span className="relative bg-white px-3 text-[11px] text-[#9c91a1]">
+            <span
+              style={{ backgroundColor: '#F5F4F2' }}
+              className="relative px-3 text-[11px] text-[#2A3D34]/65"
+            >
               atau
             </span>
           </div>
@@ -368,7 +415,8 @@ export default function LoginPage({
             type="button"
             disabled={loading || googleLoading || resetLoading}
             onClick={handleGoogleClick}
-            className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-[#f2e8ef] bg-white py-3 text-[13px] font-semibold text-[#44364d] transition hover:bg-[#fff7fa] shadow-sm disabled:opacity-60"
+            style={{ backgroundColor: '#F5F4F2' }}
+            className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-[#D99BA8]/80 py-3 text-[13px] font-semibold text-[#2A3D34] shadow-2xs transition hover:bg-[#F4D6DC]/55 disabled:opacity-60"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z" />
@@ -383,12 +431,12 @@ export default function LoginPage({
           </button>
 
           {/* DAFTAR */}
-          <p className="mt-6 text-center text-[12px] text-[#887b91]">
+          <p className="mt-6 text-center text-[12px] text-[#2A3D34]/75">
             Belum punya akun?{' '}
             <button
               type="button"
               onClick={onNavigateRegister}
-              className="font-semibold text-[#a75c83] hover:underline"
+              className="cursor-pointer font-semibold text-[#2A3D34] underline-offset-4 hover:underline"
             >
               Daftar Sekarang
             </button>

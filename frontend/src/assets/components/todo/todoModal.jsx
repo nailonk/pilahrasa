@@ -152,25 +152,30 @@ export default function TodoModal({ isOpen, onClose, onSave, editingTask }) {
     })
   }
 
+  const fieldClass =
+    'form-input border border-[#D99BA8]/75 bg-[#faf9f7] text-[#2A3D34] placeholder:text-[#2A3D34]/45 transition focus:border-[#D99BA8] focus:bg-[#F5F4F2] focus:ring-2 focus:ring-[#F4D6DC]'
+
   return (
     <div
       ref={backdropRef}
+      style={{ backgroundColor: 'rgba(42, 61, 52, 0.35)' }}
       className="modal-backdrop"
       onClick={() => handleAnimatedClose()}
     >
       <div
         ref={modalRef}
-        className="task-modal"
+        style={{ backgroundColor: '#F5F4F2', color: '#2A3D34' }}
+        className="task-modal border border-[#D99BA8]/80 shadow-[0_14px_38px_rgba(42,61,52,0.12)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-[16px] font-bold text-[#3d3047]">
+        <div className="mb-4 flex items-center justify-between border-b border-dashed border-[#D99BA8]/80 pb-3">
+          <h2 className="text-[16px] font-bold tracking-tight text-[#2A3D34]">
             {editingTask ? 'Edit Tugas' : 'Tambah Tugas Baru'}
           </h2>
           <button
             type="button"
             onClick={() => handleAnimatedClose()}
-            className="cursor-pointer rounded-full p-1 text-[#887b91] transition hover:bg-[#fff2f7] hover:text-[#44364d]"
+            className="cursor-pointer rounded-full p-1 text-[#2A3D34]/70 transition hover:bg-[#F4D6DC]/65 hover:text-[#2A3D34]"
             aria-label="Tutup modal"
           >
             <X size={18} />
@@ -179,35 +184,35 @@ export default function TodoModal({ isOpen, onClose, onSave, editingTask }) {
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="form-label">Nama Tugas</label>
+            <label className="form-label text-[#2A3D34]">Nama Tugas</label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Contoh: Menyusun Laporan Mingguan"
-              className="form-input"
+              className={fieldClass}
             />
           </div>
 
           <div>
-            <label className="form-label">Keterangan</label>
+            <label className="form-label text-[#2A3D34]">Keterangan</label>
             <input
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Detail singkat tugas..."
-              className="form-input"
+              className={fieldClass}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="form-label">Prioritas</label>
+              <label className="form-label text-[#2A3D34]">Prioritas</label>
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value)}
-                className="form-input"
+                className={fieldClass}
               >
                 <option value="Sangat Mendesak">Sangat Mendesak</option>
                 <option value="Mendesak">Mendesak</option>
@@ -217,25 +222,25 @@ export default function TodoModal({ isOpen, onClose, onSave, editingTask }) {
             </div>
 
             <div>
-              <label className="form-label">Estimasi Waktu</label>
+              <label className="form-label text-[#2A3D34]">Estimasi Waktu</label>
               <input
                 type="text"
                 value={duration}
                 onChange={(e) => setDuration(e.target.value)}
                 placeholder="45 menit"
-                className="form-input"
+                className={fieldClass}
               />
             </div>
           </div>
 
           <div>
-            <label className="form-label">Jadwal / Tenggat</label>
+            <label className="form-label text-[#2A3D34]">Jadwal / Tenggat</label>
             <input
               type="text"
               value={deadline}
               onChange={(e) => setDeadline(e.target.value)}
               placeholder="2026-12-08, 14:00"
-              className="form-input"
+              className={fieldClass}
             />
           </div>
 
@@ -249,7 +254,8 @@ export default function TodoModal({ isOpen, onClose, onSave, editingTask }) {
                 )
                 handleAnimatedClose()
               }}
-              className="cursor-pointer rounded-full border border-[#f2e8ef] px-4 py-2 text-[12px] font-medium text-[#776a80] transition hover:bg-[#fff7fa]"
+              style={{ backgroundColor: '#F5F4F2' }}
+              className="cursor-pointer rounded-full border border-[#D99BA8]/80 px-4 py-2 text-[12px] font-medium text-[#2A3D34]/80 transition hover:bg-[#F4D6DC]/55 hover:text-[#2A3D34]"
             >
               Batal
             </button>
@@ -261,7 +267,8 @@ export default function TodoModal({ isOpen, onClose, onSave, editingTask }) {
                   { duration: 150, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
                 )
               }}
-              className="primary-button cursor-pointer"
+              style={{ backgroundColor: '#2A3D34', color: '#F5F4F2' }}
+              className="primary-button cursor-pointer transition hover:opacity-95"
             >
               Simpan Tugas
             </button>

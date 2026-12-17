@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { apiFetch } from '../../lib/api' // sesuaikan path dengan lokasi file ini
+import { Timer, Coffee } from 'lucide-react'
+import { apiFetch } from '../../lib/api'
 import PomodoroTimerCard from '../components/pomodoro/pomodoroTimerCard'
 import TaskSelectorCard from '../components/pomodoro/taskSelectorCard'
 import FocusHistoryCard from '../components/pomodoro/focusHistoryCard'
@@ -9,7 +10,6 @@ export default function PomodoroPage() {
   const [completed, setCompleted] = useState([])
   const [selectedId, setSelectedId] = useState(null)
 
-  // State animasi JS: stagger card utama, stagger item segmen, dan micro-shift kursor
   const [visibleCards, setVisibleCards] = useState(0)
   const [visibleSegments, setVisibleSegments] = useState(0)
   const cardRefs = useRef({})
@@ -37,7 +37,6 @@ export default function PomodoroPage() {
   const timeline = selectedTask?.break_plan?.timeline ?? []
   const plan = selectedTask?.break_plan
 
-  // Stagger entrance untuk bagian-bagian halaman saat dimuat atau saat tugas berubah
   useEffect(() => {
     setVisibleCards(0)
     const totalSections = 4
@@ -50,7 +49,6 @@ export default function PomodoroPage() {
     return () => timers.forEach(clearTimeout)
   }, [selectedId])
 
-  // Stagger entrance untuk baris segmen di dalam Rincian Sesi
   useEffect(() => {
     setVisibleSegments(0)
     if (!timeline.length) return undefined
@@ -64,7 +62,6 @@ export default function PomodoroPage() {
     return () => timers.forEach(clearTimeout)
   }, [selectedId, timeline.length])
 
-  // Mikro-interaksi posisi horizontal kursor pada card
   const handleCardMouseMove = (e, key) => {
     const el = cardRefs.current[key]
     if (!el) return
@@ -116,8 +113,12 @@ export default function PomodoroPage() {
   return (
     <main className="page-content space-y-5">
       <div>
-        <h1 className="text-[25px] font-bold tracking-tight text-[#3d3047]">Pomodoro</h1>
-        <p className="text-[13px] text-[#887b91]">Fokus pada satu hal dalam satu waktu.</p>
+        <h1 className="text-[25px] font-bold tracking-tight text-[#2A3D34]">
+          Pomodoro
+        </h1>
+        <p className="text-[13px] text-[#2A3D34]/75">
+          Fokus pada satu hal dalam satu waktu.
+        </p>
       </div>
 
       {/* 1. Timer Pomodoro saja yang memanjang penuh ke samping */}
@@ -145,53 +146,77 @@ export default function PomodoroPage() {
           className="space-y-5"
         >
           {selectedTask && timeline.length > 0 ? (
-            <section className="panel rounded-2xl border border-[#f5d9e5] bg-white/85 p-5 shadow-2xs">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[14px] font-bold text-[#3d3047]">Rincian Sesi</h2>
-                <span className="rounded-full bg-[#fdf0f6] px-2.5 py-0.5 text-[11px] font-semibold text-[#9c6990]">
+            <section
+              style={{ backgroundColor: '#F5F4F2', color: '#2A3D34' }}
+              className="panel rounded-[20px] border border-[#D99BA8]/75 p-5 shadow-[0_4px_14px_rgba(42,61,52,0.03)]"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-dashed border-[#D99BA8]/80 pb-3">
+                <h2 className="text-[14px] font-bold tracking-tight text-[#2A3D34]">
+                  Rincian Sesi
+                </h2>
+                <span
+                  style={{ backgroundColor: '#F4D6DC' }}
+                  className="rounded-full border border-[#D99BA8]/75 px-2.5 py-0.5 text-[11px] font-semibold text-[#2A3D34]"
+                >
                   Total {totalTimelineMinutes} mnt
                 </span>
               </div>
 
-              <p className="mt-1 text-[12px] font-semibold text-[#6f577d]">
+              <p className="mt-2.5 text-[12px] font-semibold text-[#2A3D34]">
                 Tugas aktif: {selectedTask.title}
               </p>
 
-              <p className="mt-1 text-[12px] leading-relaxed text-[#776a80]">
+              <p className="mt-1 text-[12px] leading-relaxed text-[#2A3D34]/75">
                 {shortBreakCount > 0
                   ? `${focusBlockCount} sesi fokus, istirahat pendek ${shortValue} mnt (${shortBreakCount}×), lalu istirahat panjang ${longValue} mnt.`
                   : `1 sesi fokus lalu istirahat panjang ${longValue} mnt.`}
               </p>
 
               <ol className="mt-3 max-h-56 space-y-1.5 overflow-y-auto pr-1">
-                {segmentList.map((seg, idx) => (
-                  <li
-                    key={`${seg.name}-${idx}`}
-                    style={{
-                      opacity: idx < visibleSegments ? 1 : 0,
-                      transform:
-                        idx < visibleSegments
-                          ? 'translate3d(0px, 0px, 0)'
-                          : 'translate3d(-8px, 6px, 0)',
-                      transition: 'opacity 240ms ease-out, transform 240ms ease-out',
-                    }}
-                    className="flex items-center justify-between rounded-xl bg-[#fff8fb] px-3 py-2 text-[12px] text-[#44364d] ring-1 ring-[#f6e3ec]"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span
-                        className={`h-2 w-2 rounded-full ${
-                          seg.type === 'focus' ? 'bg-[#e97eb3]' : 'bg-[#6ec29c]'
-                        }`}
-                      />
-                      {seg.name}
-                    </span>
-                    <span className="font-medium">{seg.durationMinutes} menit</span>
-                  </li>
-                ))}
+                {segmentList.map((seg, idx) => {
+                  const isFocus = seg.type === 'focus'
+                  const SegmentIcon = isFocus ? Timer : Coffee
+
+                  return (
+                    <li
+                      key={`${seg.name}-${idx}`}
+                      style={{
+                        opacity: idx < visibleSegments ? 1 : 0,
+                        transform:
+                          idx < visibleSegments
+                            ? 'translate3d(0px, 0px, 0)'
+                            : 'translate3d(-8px, 6px, 0)',
+                        transition: 'opacity 240ms ease-out, transform 240ms ease-out',
+                        backgroundColor: isFocus
+                          ? 'rgba(244, 214, 220, 0.35)'
+                          : '#faf9f7',
+                      }}
+                      className="flex items-center justify-between rounded-xl border border-[#D99BA8]/65 px-3 py-2 text-[12px] text-[#2A3D34]"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <span
+                          style={{ backgroundColor: 'rgba(244, 214, 220, 0.55)' }}
+                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#D99BA8]/70 ${
+                            isFocus ? 'text-[#2A3D34]' : 'text-[#788E6C]'
+                          }`}
+                        >
+                          <SegmentIcon size={13} strokeWidth={1.9} />
+                        </span>
+                        {seg.name}
+                      </span>
+                      <span className="font-semibold text-[#2A3D34]/85">
+                        {seg.durationMinutes} menit
+                      </span>
+                    </li>
+                  )
+                })}
               </ol>
             </section>
           ) : (
-            <section className="panel rounded-2xl border border-[#f5d9e5] bg-white/85 p-5 text-center text-[12px] text-[#887b91]">
+            <section
+              style={{ backgroundColor: '#F5F4F2', color: '#2A3D34' }}
+              className="panel rounded-[20px] border border-dashed border-[#D99BA8] p-5 text-center text-[12px] text-[#2A3D34]/70"
+            >
               Pilih tugas yang memiliki durasi untuk melihat rincian sesi.
             </section>
           )}

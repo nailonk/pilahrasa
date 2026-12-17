@@ -1,7 +1,6 @@
 import pool from '../config/db.js';
 import { syncTaskToGoogleCalendar } from '../services/GoogleCalendarService.js';
 
- 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const uuidRegex =
@@ -62,6 +61,47 @@ function formatDeadlineWib(deadline) {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+    .format(dateObj)
+    .replace(/\./g, ':');
+}
+
+function toWibDateKey(value) {
+  if (!value) return null;
+
+  if (typeof value === 'string') {
+    const dateOnly = /^(\d{4}-\d{2}-\d{2})$/.exec(value.trim());
+    if (dateOnly) return dateOnly[1];
+  }
+
+  const dateObj = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(dateObj.getTime())) return null;
+
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(dateObj);
+
+  const year = parts.find((p) => p.type === 'year')?.value;
+  const month = parts.find((p) => p.type === 'month')?.value;
+  const day = parts.find((p) => p.type === 'day')?.value;
+
+  return year && month && day ? `${year}-${month}-${day}` : null;
+}
+
+function toWibTime(value) {
+  if (!value) return '';
+
+  const dateObj = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(dateObj.getTime())) return '';
+
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -308,3 +348,64 @@ export const toggleDashboardTaskList = async (req, res) => {
     });
   }
 };
+
+// Mengambil penanda tugas aktif per tanggal untuk kalender dashboard
+export async function getDashboardCalendar(req, res) {
+  try {
+    const userId = req.user?.id;
+    const now = new Date();
+    const year = Number(req.query.year) || now.getFullYear();
+    const month = Number(req.query.month) || now.getMonth() + 1;
+
+    const monthStartStr = `${year}-${String(month).padStart(2, '0')}-01`;
+    const lastDay = new Date(year, month, 0).getDate();
+    const monthEndStr = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+
+    const query = userId
+      ? `SELECT id, title, status, duration_task, deadline, created_at
+         FROM tasks
+         WHERE user_id = $1
+           AND status <> 'done'
+           AND deadline IS NOT NULL
+         ORDER BY deadline ASC, created_at DESC`
+      : `SELECT id, title, status, duration_task, deadline, created_at
+         FROM tasks
+         WHERE status <> 'done'
+           AND deadline IS NOT NULL
+         ORDER BY deadline ASC, created_at DESC`;
+
+    const params = userId ? [userId] : [];
+    const { rows } = await pool.query(query, params);
+
+    const eventsByDate = {};
+
+    for (const row of rows) {
+      const dateKey = toWibDateKey(row.deadline);
+      if (!dateKey) continue;
+
+      if (dateKey < monthStartStr || dateKey > monthEndStr) continue;
+
+      if (!eventsByDate[dateKey]) {
+        eventsByDate[dateKey] = [];
+      }
+
+      eventsByDate[dateKey].push({
+        id: row.id,
+        title: row.title,
+        time: toWibTime(row.deadline),
+        type: 'task',
+      });
+    }
+
+    return res.status(200).json({
+      year,
+      month,
+      eventsByDate,
+    });
+  } catch (error) {
+    console.error('Error getDashboardCalendar:', error);
+    return res.status(500).json({
+      message: 'Gagal memuat data kalender dashboard.',
+    });
+  }
+}

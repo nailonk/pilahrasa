@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Play, RotateCcw, Pause, Sparkles, Clock, CheckCircle2, X, Music } from 'lucide-react'
+import { Play, RotateCcw, Pause, Sparkles, Clock, CheckCircle2, X } from 'lucide-react'
 import { apiFetch } from '../../../lib/api' // sesuaikan path
 
 const TABS = [
@@ -7,23 +7,6 @@ const TABS = [
   { type: 'short_break', label: 'Istirahat Pendek' },
   { type: 'long_break', label: 'Istirahat Panjang' },
 ]
-
-const DEFAULT_PLAYLIST_ID = '37i9dQZF1EIgKXhXqo61vc'
-const STORAGE_KEY = 'pomodoro_spotify_playlist_id'
-
-// Ekstrak ID playlist baik dari ID langsung maupun URL Spotify lengkap
-function extractSpotifyPlaylistId(input) {
-  const trimmed = (input || '').trim()
-  if (!trimmed) return ''
-
-  const urlMatch = /open\.spotify\.com\/(?:intl-[a-z]{2}\/)?playlist\/([a-zA-Z0-9]+)/.exec(trimmed)
-  if (urlMatch?.[1]) return urlMatch[1]
-
-  const uriMatch = /^spotify:playlist:([a-zA-Z0-9]+)$/.exec(trimmed)
-  if (uriMatch?.[1]) return uriMatch[1]
-
-  return trimmed
-}
 
 // Hitung posisi segmen & sisa detik segmen aktif berdasarkan elapsedSeconds sejak started_at
 function computePositionFromElapsed(timeline, elapsedSeconds) {
@@ -70,16 +53,6 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
   const [btnBouncing, setBtnBouncing] = useState(false)
   const cardRefs = useRef({})
 
-  const [playlistInput, setPlaylistInput] = useState(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEY) || DEFAULT_PLAYLIST_ID
-    } catch {
-      return DEFAULT_PLAYLIST_ID
-    }
-  })
-
-  const activePlaylistId = extractSpotifyPlaylistId(playlistInput)
-
   const sessionIdRef = useRef(null)
   const isStartingRef = useRef(false)
   const endAtRef = useRef(0)
@@ -91,7 +64,7 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
   // Muncul bertahap (stagger) menggunakan JS timer saat komponen/tugas dimuat
   useEffect(() => {
     setVisibleSections(0)
-    const totalCards = 3
+    const totalCards = 1
     const timers = Array.from({ length: totalCards }, (_, idx) =>
       setTimeout(() => {
         setVisibleSections((prev) => Math.max(prev, idx + 1))
@@ -116,41 +89,31 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
     el.style.transform = 'translate3d(0px, 0px, 0)'
   }
 
-  useEffect(() => {
-    try {
-      if (activePlaylistId) {
-        localStorage.setItem(STORAGE_KEY, activePlaylistId)
-      }
-    } catch {
-      // Abaikan jika penyimpanan lokal tidak tersedia
-    }
-  }, [activePlaylistId])
-
   const triggerPopup = useCallback((title, message, tone = 'focus') => {
     setPopupBanner({ title, message, tone })
   }, [])
 
   const sendPomodoroEvent = useCallback(
-  async (sessionId, event, segmentIndex, durationMinutes) => {
-    if (!sessionId) return
+    async (sessionId, event, segmentIndex, durationMinutes) => {
+      if (!sessionId) return
 
-    try {
-      await apiFetch('/notification/pomodoro-event', {
-        method: 'POST',
-        body: JSON.stringify({
-          session_id: sessionId,
-          event,
-          segment_index: segmentIndex,
-          duration_minutes: durationMinutes,
-        }),
-      })
-    } catch (err) {
-      // Kegagalan notifikasi tidak menghentikan timer.
-      console.error('POMODORO NOTIFICATION ERROR:', err)
-    }
-  },
-  []
-)
+      try {
+        await apiFetch('/notification/pomodoro-event', {
+          method: 'POST',
+          body: JSON.stringify({
+            session_id: sessionId,
+            event,
+            segment_index: segmentIndex,
+            duration_minutes: durationMinutes,
+          }),
+        })
+      } catch (err) {
+        // Kegagalan notifikasi tidak menghentikan timer.
+        console.error('POMODORO NOTIFICATION ERROR:', err)
+      }
+    },
+    []
+  )
 
   useEffect(() => {
     if (!popupBanner) return undefined
@@ -241,8 +204,7 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
   // Segmen habis -> lanjut otomatis ke segmen berikutnya
   useEffect(() => {
     if (!isRunning || timeLeft !== 0 || !currentSeg) return
-    // Simpan ID sesi sebelum kemungkinan sesi ditutup.
-const sessionIdForEvents = sessionIdRef.current
+    const sessionIdForEvents = sessionIdRef.current
 
     const hasLaterFocus = timeline.slice(segIndex + 1).some((s) => s.type === 'focus')
 
@@ -277,7 +239,6 @@ const sessionIdForEvents = sessionIdRef.current
       endAtRef.current = Date.now() + secs * 1000
       setSegIndex(next)
       setTimeLeft(secs)
-
     } else {
       // Semua selesai (termasuk istirahat panjang)
       setIsRunning(false)
@@ -373,17 +334,20 @@ const sessionIdForEvents = sessionIdRef.current
     ? timeline.find((s) => s.type === 'long_break')?.durationMinutes ?? 0
     : 15
 
-  const cardBgGradient = isBreakMode
-    ? 'bg-gradient-to-br from-[#effaf5] via-[#f7f3ff] to-[#ecf7fc]'
-    : 'bg-gradient-to-br from-[#fff2f8] via-[#fdf7fc] to-[#f1eaff]'
-
-  const blobPrimaryClass = isBreakMode ? 'bg-[#8fd4b6]/50' : 'bg-[#efa0c5]/45'
-  const blobSecondaryClass = isBreakMode ? 'bg-[#a9d2f0]/50' : 'bg-[#c9b2e9]/45'
+  const cardBgStyle = isBreakMode
+    ? {
+        background:
+          'linear-gradient(135deg, #F5F4F2 0%, rgba(244, 214, 220, 0.35) 55%, rgba(120, 142, 108, 0.14) 100%)',
+      }
+    : {
+        background:
+          'linear-gradient(135deg, #F5F4F2 0%, rgba(244, 214, 220, 0.42) 55%, rgba(217, 155, 168, 0.24) 100%)',
+      }
 
   const ringGradientStyle = {
     background: isBreakMode
-      ? `conic-gradient(#6ec29c ${segProgressPct * 3.6}deg, #e7f4ee 0deg)`
-      : `conic-gradient(#e97eb3 ${segProgressPct * 3.6}deg, #f9e6ef 0deg)`,
+      ? `conic-gradient(#788E6C ${segProgressPct * 3.6}deg, rgba(244, 214, 220, 0.45) 0deg)`
+      : `conic-gradient(#D99BA8 ${segProgressPct * 3.6}deg, rgba(244, 214, 220, 0.45) 0deg)`,
   }
 
   const getStaggerStyle = (index) => ({
@@ -398,28 +362,34 @@ const sessionIdForEvents = sessionIdRef.current
 
   return (
     <div
-      className={`panel relative overflow-hidden p-6 flex flex-col shadow-[0_18px_45px_rgba(61,48,71,0.09)] ring-1 ring-white ${cardBgGradient} transition-all duration-700`}
+      style={{ ...cardBgStyle, color: '#2A3D34' }}
+      className="panel relative flex flex-col overflow-hidden rounded-[20px] border border-[#D99BA8]/80 p-6 shadow-[0_14px_34px_rgba(42,61,52,0.06)] transition-all duration-500"
     >
       {/* Pola titik halus pada latar belakang */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-40"
+        className="pointer-events-none absolute inset-0 opacity-35"
         style={{
-          backgroundImage: 'radial-gradient(#d3bdd8 0.9px, transparent 0.9px)',
+          backgroundImage: 'radial-gradient(#D99BA8 0.9px, transparent 0.9px)',
           backgroundSize: '18px 18px',
         }}
       />
 
-      {/* Glow ambient latar belakang */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute -right-14 -top-14 h-60 w-60 rounded-full blur-3xl transition-all duration-700 ${blobPrimaryClass} ${
+        style={{
+          backgroundColor: isBreakMode
+            ? 'rgba(120, 142, 108, 0.18)'
+            : 'rgba(217, 155, 168, 0.24)',
+        }}
+        className={`pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full blur-3xl transition-all duration-700 ${
           isRunning ? 'scale-110 opacity-95' : 'scale-95 opacity-65'
         }`}
       />
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute -bottom-16 -left-14 h-64 w-64 rounded-full blur-3xl transition-all duration-700 ${blobSecondaryClass} ${
+        style={{ backgroundColor: 'rgba(244, 214, 220, 0.5)' }}
+        className={`pointer-events-none absolute -bottom-16 -left-14 h-60 w-60 rounded-full blur-3xl transition-all duration-700 ${
           isRunning ? 'scale-110 opacity-90' : 'scale-95 opacity-65'
         }`}
       />
@@ -429,67 +399,78 @@ const sessionIdForEvents = sessionIdRef.current
         <div
           role="dialog"
           aria-live="polite"
-          className="relative z-20 mb-4 flex items-start justify-between gap-3 rounded-2xl border border-pink-200/90 bg-white/95 px-4 py-3 shadow-[0_14px_30px_rgba(61,48,71,0.14)] backdrop-blur-md transition-all duration-300"
+          style={{ backgroundColor: '#F5F4F2', color: '#2A3D34' }}
+          className="relative z-20 mb-4 flex items-start justify-between gap-3 rounded-2xl border border-[#D99BA8] px-4 py-3 shadow-[0_12px_28px_rgba(42,61,52,0.1)] transition-all duration-300"
         >
           <div className="flex items-start gap-2.5">
             <span
-              className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${
+              style={
                 popupBanner.tone === 'done'
-                  ? 'bg-[#e7f7ef] text-[#3f8f6b]'
-                  : popupBanner.tone === 'break'
-                    ? 'bg-[#e8f4fc] text-[#457ea8]'
-                    : 'bg-[#ffe6f1] text-[#d4629c]'
-              }`}
+                  ? { backgroundColor: 'rgba(120, 142, 108, 0.2)', color: '#2A3D34' }
+                  : { backgroundColor: '#F4D6DC', color: '#2A3D34' }
+              }
+              className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-[#D99BA8]/70"
             >
-              <CheckCircle2 size={15} />
+              <CheckCircle2
+                size={15}
+                className={popupBanner.tone === 'done' ? 'text-[#788E6C]' : 'text-[#2A3D34]'}
+              />
             </span>
             <div>
-              <p className="text-[12px] font-bold text-[#3d3047]">{popupBanner.title}</p>
-              <p className="text-[11px] text-[#776a80]">{popupBanner.message}</p>
+              <p className="text-[12px] font-bold text-[#2A3D34]">{popupBanner.title}</p>
+              <p className="text-[11px] text-[#2A3D34]/75">{popupBanner.message}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setPopupBanner(null)}
             aria-label="Tutup notifikasi"
-            className="rounded-lg p-1 text-[#9c91a1] transition hover:bg-[#f4eaf1] hover:text-[#3d3047]"
+            className="cursor-pointer rounded-lg p-1 text-[#2A3D34]/70 transition hover:bg-[#F4D6DC]/60 hover:text-[#2A3D34]"
           >
             <X size={14} />
           </button>
         </div>
       )}
 
-      {/* Header Pill Status Tugas (Pop-up Floating Badge) */}
+      {/* Status Tugas */}
       <div className="relative z-10 mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-white bg-white/85 px-3.5 py-1 text-[11px] font-semibold text-[#3d3047] shadow-[0_6px_16px_rgba(61,48,71,0.06)] backdrop-blur-xs">
-          <Sparkles size={12} className={isBreakMode ? 'text-[#5ea886]' : 'text-[#e373ab]'} />
+        <div
+          style={{ backgroundColor: '#F5F4F2' }}
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#D99BA8]/80 px-3.5 py-1 text-[11px] font-semibold text-[#2A3D34] shadow-2xs"
+        >
+          <Sparkles
+            size={12}
+            className={isBreakMode ? 'text-[#788E6C]' : 'text-[#D99BA8]'}
+          />
           <span className="max-w-[230px] truncate">
             {task?.title ? `Tugas: ${task.title}` : 'Mode Timer Mandiri'}
           </span>
         </div>
 
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border border-white px-3 py-1 text-[10px] font-semibold shadow-[0_6px_16px_rgba(61,48,71,0.06)] ${
-            isRunning
-              ? 'bg-white text-[#3d3047]'
-              : 'bg-white/75 text-[#887b91]'
-          }`}
+          style={{
+            backgroundColor: isRunning ? '#F4D6DC' : 'rgba(245, 244, 242, 0.85)',
+          }}
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#D99BA8]/75 px-3 py-1 text-[10px] font-semibold text-[#2A3D34]"
         >
           <span
-            className={`h-2 w-2 rounded-full ${
-              isRunning
+            style={{
+              backgroundColor: isRunning
                 ? isBreakMode
-                  ? 'animate-ping bg-[#5ea886]'
-                  : 'animate-ping bg-[#e373ab]'
-                : 'bg-[#b7a9c2]'
-            }`}
+                  ? '#788E6C'
+                  : '#2A3D34'
+                : '#D99BA8',
+            }}
+            className={`h-2 w-2 rounded-full ${isRunning ? 'animate-ping' : ''}`}
           />
           {isRunning ? 'Sedang Berjalan' : 'Siap Dimulai'}
         </span>
       </div>
 
-      {/* Tab mode (berpindah otomatis mengikuti fase) */}
-      <div className="relative z-10 mx-auto w-full max-w-md flex rounded-2xl bg-white/75 p-1.5 border border-white shadow-[0_8px_22px_rgba(61,48,71,0.06)] backdrop-blur-sm">
+      <div
+        style={{ backgroundColor: 'rgba(244, 214, 220, 0.45)' }}
+        className="relative z-10 mx-auto flex w-full max-w-md rounded-2xl border border-[#D99BA8]/75 p-1.5"
+      >
         {TABS.map((tab) => {
           const active = mode === tab.type
           return (
@@ -497,10 +478,15 @@ const sessionIdForEvents = sessionIdRef.current
               key={tab.type}
               type="button"
               tabIndex={-1}
+              style={
+                active
+                  ? { backgroundColor: '#F5F4F2', color: '#2A3D34' }
+                  : { color: 'rgba(42, 61, 52, 0.7)' }
+              }
               className={`flex-1 cursor-default rounded-xl py-2 text-[12px] transition-all duration-300 ${
                 active
-                  ? 'bg-white text-[#3d3047] font-bold shadow-[0_4px_12px_rgba(61,48,71,0.08)] -translate-y-0.5'
-                  : 'text-[#887b91] font-medium'
+                  ? 'border border-[#D99BA8]/80 font-bold shadow-2xs'
+                  : 'font-medium'
               }`}
             >
               {tab.label}
@@ -509,29 +495,39 @@ const sessionIdForEvents = sessionIdRef.current
         })}
       </div>
 
-      {/* Lingkaran Timer Menonjol dengan Progress Melingkar */}
+      {/* Lingkaran Timer Progress Melingkar */}
       <div className="relative z-10 my-7 flex flex-col items-center justify-center">
         <div className="relative flex items-center justify-center">
           <div
             aria-hidden="true"
+            style={{
+              backgroundColor: isBreakMode
+                ? 'rgba(120, 142, 108, 0.2)'
+                : 'rgba(244, 214, 220, 0.55)',
+            }}
             className={`absolute h-60 w-60 rounded-full blur-2xl transition-all duration-700 ${
-              isBreakMode ? 'bg-[#9ae0c0]/40' : 'bg-[#f4a5cb]/40'
-            } ${isRunning ? 'scale-105 opacity-100' : 'scale-95 opacity-60'}`}
+              isRunning ? 'scale-105 opacity-100' : 'scale-95 opacity-60'
+            }`}
           />
 
-          {/* Cincin progress conic */}
           <div
             style={ringGradientStyle}
-            className="relative flex h-56 w-56 items-center justify-center rounded-full p-2.5 shadow-[0_14px_34px_rgba(61,48,71,0.11)] transition-transform duration-300 hover:scale-[1.015]"
+            className="relative flex h-56 w-56 items-center justify-center rounded-full border border-[#D99BA8]/75 p-2.5 shadow-[0_12px_28px_rgba(42,61,52,0.08)] transition-transform duration-300 hover:scale-[1.015]"
           >
-            <div className="flex h-full w-full flex-col items-center justify-center rounded-full bg-white/95 px-4 text-center shadow-inner backdrop-blur-xs">
-              <span className="mb-1 rounded-full bg-[#fdf0f6] px-2.5 py-0.5 text-[10px] font-bold text-[#c96296]">
+            <div
+              style={{ backgroundColor: '#F5F4F2' }}
+              className="flex h-full w-full flex-col items-center justify-center rounded-full border border-[#D99BA8]/50 px-4 text-center shadow-inner"
+            >
+              <span
+                style={{ backgroundColor: '#F4D6DC' }}
+                className="mb-1 rounded-full border border-[#D99BA8]/70 px-2.5 py-0.5 text-[10px] font-bold text-[#2A3D34]"
+              >
                 {segProgressPct}% Segmen
               </span>
-              <h2 className="text-[42px] font-extrabold leading-none tracking-tight text-[#3d3047]">
+              <h2 className="text-[42px] font-extrabold leading-none tracking-tight text-[#2A3D34]">
                 {formatTime(displaySeconds)}
               </h2>
-              <p className="mt-1.5 text-[12px] font-medium text-[#887b91]">
+              <p className="mt-1.5 text-[12px] font-medium text-[#2A3D34]/70">
                 {mode === 'focus' ? 'Sesi Fokus' : 'Waktu Istirahat'}
               </p>
             </div>
@@ -539,17 +535,20 @@ const sessionIdForEvents = sessionIdRef.current
         </div>
       </div>
 
-      {/* Tombol Kontrol Pop-up (Mulai & Reset) dengan Spring Pop */}
+      {/* Tombol Kontrol Pop-up (Mulai & Reset) */}
       <div className="relative z-10 flex items-center justify-center gap-3">
         <button
           type="button"
           onClick={handleToggle}
           disabled={isSubmitting}
           style={{
+            backgroundColor: '#2A3D34',
+            color: '#F5F4F2',
             transform: btnBouncing ? 'scale(1.12)' : 'scale(1)',
-            transition: 'transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 200ms ease',
+            transition:
+              'transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 200ms ease',
           }}
-          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#f39ec7] to-[#e581b2] px-7 py-2.5 text-[13px] font-bold text-[#3f2336] shadow-[0_8px_20px_rgba(229,129,178,0.35)] hover:shadow-[0_12px_24px_rgba(229,129,178,0.45)] disabled:opacity-50"
+          className="inline-flex cursor-pointer items-center gap-2 rounded-full px-7 py-2.5 text-[13px] font-bold shadow-[0_8px_20px_rgba(42,61,52,0.2)] hover:opacity-95 disabled:opacity-50"
         >
           {isRunning ? <Pause size={15} /> : <Play size={15} />}
           {isRunning ? 'Jeda' : 'Mulai'}
@@ -557,84 +556,32 @@ const sessionIdForEvents = sessionIdRef.current
         <button
           type="button"
           onClick={handleReset}
-          className="inline-flex items-center gap-2 rounded-full border border-white bg-white/90 px-6 py-2.5 text-[13px] font-semibold text-[#776a80] shadow-[0_6px_16px_rgba(61,48,71,0.07)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-white active:translate-y-0"
+          style={{ backgroundColor: '#F5F4F2', color: '#2A3D34' }}
+          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#D99BA8]/80 px-6 py-2.5 text-[13px] font-semibold shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#F4D6DC]/55 active:translate-y-0"
         >
-          <RotateCcw size={14} /> Reset
+          <RotateCcw size={14} className="text-[#D99BA8]" /> Reset
         </button>
       </div>
 
-      {/* Pemutar Embed Playlist Spotify + Input ID / URL Playlist */}
-      <div
-        ref={(node) => {
-          cardRefs.current.spotify = node
-        }}
-        onMouseMove={(e) => handleCardMouseMove(e, 'spotify')}
-        onMouseLeave={() => handleCardMouseLeave('spotify')}
-        style={getStaggerStyle(0)}
-        className="relative z-10 mt-6 rounded-2xl border border-white bg-white/85 p-4 shadow-[0_10px_26px_rgba(61,48,71,0.06)] backdrop-blur-sm"
-      >
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#44364d]">
-            <Music size={14} className="text-[#c96296]" />
-            Playlist Fokus Spotify
-          </h3>
-
-          <div className="flex flex-1 sm:flex-initial items-center gap-1.5">
-            <input
-              type="text"
-              value={playlistInput}
-              onChange={(e) => setPlaylistInput(e.target.value)}
-              placeholder="Tempel ID atau link playlist..."
-              aria-label="ID atau link playlist Spotify"
-              className="w-full sm:w-52 rounded-xl border border-[#eadce7] bg-[#fff9fc] px-3 py-1.5 text-[11px] font-medium text-[#3d3047] placeholder-[#a99cb0] outline-none transition focus:border-[#e581b2] focus:bg-white"
-            />
-            {playlistInput !== DEFAULT_PLAYLIST_ID && (
-              <button
-                type="button"
-                onClick={() => setPlaylistInput(DEFAULT_PLAYLIST_ID)}
-                className="rounded-xl border border-[#eadce7] bg-white px-2.5 py-1.5 text-[10px] font-semibold text-[#887b91] transition hover:bg-[#fdf0f6] hover:text-[#3d3047]"
-                title="Kembalikan ke playlist default"
-              >
-                Default
-              </button>
-            )}
-          </div>
-        </div>
-
-        {activePlaylistId ? (
-          <iframe
-            key={activePlaylistId}
-            title="Spotify Playlist Embed"
-            src={`https://open.spotify.com/embed/playlist/${encodeURIComponent(activePlaylistId)}?utm_source=generator&theme=1`}
-            width="100%"
-            height="152"
-            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            loading="lazy"
-            className="rounded-xl border-0 shadow-2xs"
-          />
-        ) : (
-          <p className="rounded-xl border border-dashed border-[#eadce7] bg-[#fdf9fb] py-6 text-center text-[11px] text-[#887b91]">
-            Masukkan ID atau tautan playlist Spotify untuk menampilkan pemutar musik.
-          </p>
-        )}
-      </div>
-
-      {/* Pengaturan Durasi Menit (Floating Card) */}
+      {/* Pengaturan Durasi Menit */}
       <div
         ref={(node) => {
           cardRefs.current.duration = node
         }}
         onMouseMove={(e) => handleCardMouseMove(e, 'duration')}
         onMouseLeave={() => handleCardMouseLeave('duration')}
-        style={getStaggerStyle(1)}
-        className="relative z-10 mt-5 rounded-2xl border border-white bg-white/80 p-4 shadow-[0_10px_26px_rgba(61,48,71,0.06)] backdrop-blur-sm"
+        style={{ ...getStaggerStyle(0), backgroundColor: '#F5F4F2' }}
+        className="relative z-10 mt-6 rounded-2xl border border-[#D99BA8]/75 p-4 shadow-[0_6px_18px_rgba(42,61,52,0.04)]"
       >
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#44364d]">
-            <Clock size={14} className="text-[#c96296]" />
+          <h3 className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#2A3D34]">
+            <Clock size={14} className="text-[#D99BA8]" />
             Pengaturan Durasi (Menit)
           </h3>
-          <span className="rounded-full bg-[#fdf0f6] px-2.5 py-0.5 text-[10px] font-semibold text-[#9c6990]">
+          <span
+            style={{ backgroundColor: 'rgba(244, 214, 220, 0.55)' }}
+            className="rounded-full border border-[#D99BA8]/70 px-2.5 py-0.5 text-[10px] font-semibold text-[#2A3D34]"
+          >
             Diatur otomatis
           </span>
         </div>
@@ -645,7 +592,7 @@ const sessionIdForEvents = sessionIdRef.current
             { label: 'Istirahat Panjang', value: longValue },
           ].map((item) => (
             <div key={item.label}>
-              <label className="mb-1 block text-[11px] font-medium text-[#887b91]">
+              <label className="mb-1 block text-[11px] font-medium text-[#2A3D34]/75">
                 {item.label}
               </label>
               <input
@@ -653,7 +600,7 @@ const sessionIdForEvents = sessionIdRef.current
                 value={item.value}
                 disabled
                 aria-disabled="true"
-                className="w-full cursor-not-allowed rounded-xl border border-[#efe5ed] bg-[#f8f3f7] px-3.5 py-2 text-[13px] font-semibold text-[#8f8296] outline-none"
+                className="w-full cursor-not-allowed rounded-xl border border-[#D99BA8]/60 bg-[#faf9f7] px-3.5 py-2 text-[13px] font-semibold text-[#2A3D34]/65 outline-none"
               />
             </div>
           ))}

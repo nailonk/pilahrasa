@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react'
 import {
   Check,
@@ -13,11 +12,16 @@ const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
 
 const urgencyStyle = {
-  Terlambat: 'bg-[#FECACA] text-[#7F1D1D] border border-[#DC2626]',
-  'Sangat Mendesak': 'bg-[#FEE2E2] text-[#DC2626] border border-[#FCA5A5]',
-  Mendesak: 'bg-[#FFEDD5] text-[#C2410C] border border-[#FDBA74]',
-  Sedang: 'bg-[#FEF3C7] text-[#A16207] border border-[#FCD34D]',
-  Rendah: 'bg-[#FCE7F3] text-[#9D5478] border border-[#FBCFE8]',
+  Terlambat:
+    'bg-[#F4D6DC] text-[#2A3D34] border border-[#D99BA8] font-bold',
+  'Sangat Mendesak':
+    'bg-[#F4D6DC]/85 text-[#2A3D34] border border-[#D99BA8]',
+  Mendesak:
+    'bg-[#F4D6DC]/60 text-[#2A3D34] border border-[#D99BA8]/75',
+  Sedang:
+    'bg-[#F5F4F2] text-[#2A3D34] border border-[#D99BA8]/75',
+  Rendah:
+    'bg-[#F4D6DC]/45 text-[#2A3D34]/85 border border-[#D99BA8]/65',
 }
 
 function formatRemaining(diffMs) {
@@ -106,7 +110,6 @@ export default function TodoItemCard({
     return () => clearInterval(timer)
   }, [])
 
-  // Animasi masuk kartu
   useEffect(() => {
     const cardEl = cardRef.current
     if (!cardEl) return
@@ -126,7 +129,6 @@ export default function TodoItemCard({
     return () => animation.cancel()
   }, [])
 
-  // Animasi perubahan status
   useEffect(() => {
     if (isFirstRenderRef.current) {
       isFirstRenderRef.current = false
@@ -196,17 +198,20 @@ export default function TodoItemCard({
     : urgency?.label ?? null
 
   const badgeClass = task.completed
-    ? 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]'
-    : urgencyStyle[badgeLabel] || 'bg-[#FCE7F3] text-[#9D5478]'
+    ? 'bg-[#788E6C]/15 text-[#2A3D34] border border-[#788E6C]/40'
+    : urgencyStyle[badgeLabel] ||
+      'bg-[#F4D6DC] text-[#2A3D34] border border-[#D99BA8]/75'
 
   return (
     <article
       ref={cardRef}
-      className={`group relative flex flex-col gap-3 rounded-xl border border-[#f1e2eb] bg-white p-3 shadow-[0_3px_14px_rgba(166,91,129,0.035)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#ecc5d8] hover:shadow-[0_7px_22px_rgba(166,91,129,0.09)] sm:flex-row sm:items-center sm:justify-between sm:p-4 ${
-        task.completed ? 'bg-[#fffafd]' : ''
+      className={`group relative flex flex-col gap-3 rounded-[16px] border p-3.5 transition-colors duration-200 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3.5 ${
+        task.completed
+          ? 'border-[#D99BA8]/55 bg-[#F4D6DC]/25 hover:border-[#D99BA8]/80'
+          : 'border-[#D99BA8]/75 bg-[#F4D6DC]/45 hover:border-[#D99BA8]'
       }`}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
         {/* Checkbox */}
         <button
           ref={checkBtnRef}
@@ -216,23 +221,23 @@ export default function TodoItemCard({
             task.completed ? 'Tandai belum selesai' : 'Tandai selesai'
           }
           aria-pressed={!!task.completed}
-          className={`mt-0.5 grid h-5 w-5 flex-none cursor-pointer place-items-center rounded-full border-2 transition-all duration-200 ${
+          className={`mt-0.5 grid h-6 w-6 flex-none cursor-pointer place-items-center rounded-full border-2 text-xs font-bold transition-all duration-200 ${
             task.completed
-              ? 'border-[#e5a5c2] bg-[#e5a5c2] text-white'
-              : 'border-[#ead5e1] bg-white text-transparent hover:border-[#df91b4] hover:bg-[#fff5f9]'
+              ? 'border-[#788E6C] bg-[#788E6C] text-[#F5F4F2]'
+              : 'border-[#D99BA8] bg-[#F5F4F2] text-transparent hover:border-[#2A3D34]'
           }`}
         >
-          {task.completed && <Check size={11} strokeWidth={3} />}
+          {task.completed && <Check size={12} strokeWidth={3} />}
         </button>
 
         {/* Informasi tugas */}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <h3
-              className={`break-words text-[12px] font-bold leading-snug ${
+              className={`break-words text-xs font-semibold leading-snug sm:text-sm ${
                 task.completed
-                  ? 'text-[#a99aa4] line-through'
-                  : 'text-[#493747]'
+                  ? 'text-[#2A3D34]/55 line-through'
+                  : 'text-[#2A3D34]'
               }`}
             >
               {task.title}
@@ -240,9 +245,11 @@ export default function TodoItemCard({
 
             {badgeLabel && (
               <span
-                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[9px] font-semibold ${badgeClass}`}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${badgeClass}`}
               >
-                {task.completed && <CircleCheck size={10} />}
+                {task.completed && (
+                  <CircleCheck size={10} className="text-[#788E6C]" />
+                )}
                 {badgeLabel}
               </span>
             )}
@@ -250,8 +257,8 @@ export default function TodoItemCard({
 
           {task.description && (
             <p
-              className={`mt-1 break-words text-[10px] leading-relaxed ${
-                task.completed ? 'text-[#b4a6af]' : 'text-[#8d7c88]'
+              className={`mt-1 break-words text-[11px] leading-relaxed ${
+                task.completed ? 'text-[#2A3D34]/45' : 'text-[#2A3D34]/75'
               }`}
             >
               {task.description}
@@ -259,18 +266,20 @@ export default function TodoItemCard({
           )}
 
           {/* Durasi dan deadline */}
-          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#927e8b]">
-              <Clock size={12} className="text-[#d18bab]" />
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#2A3D34]/65">
+            <span className="inline-flex items-center gap-1">
+              <Clock size={12} className="text-[#D99BA8]" />
               {task.duration}
             </span>
 
-            <span className="inline-flex flex-wrap items-center gap-1 text-[10px] font-medium text-[#927e8b]">
-              <Calendar size={12} className="text-[#d18bab]" />
-              {task.deadline || 'Tidak ada deadline'}
+            <span className="text-[#D99BA8]">•</span>
+
+            <span className="inline-flex flex-wrap items-center gap-1">
+              <Calendar size={12} className="text-[#D99BA8]" />
+              {task.deadline || 'Belum ada deadline'}
 
               {urgency && (
-                <span className="font-semibold text-[#bd7195]">
+                <span className="font-semibold text-[#2A3D34]">
                   ({urgency.remaining})
                 </span>
               )}
@@ -280,7 +289,7 @@ export default function TodoItemCard({
       </div>
 
       {/* Tombol aksi */}
-      <div className="flex items-center justify-end gap-1.5 border-t border-[#f7edf2] pt-2.5 sm:border-0 sm:pt-0">
+      <div className="flex items-center justify-end gap-1.5 border-t border-dashed border-[#D99BA8]/80 pt-2.5 sm:border-0 sm:pt-0">
         <button
           type="button"
           onClick={(e) => {
@@ -297,11 +306,9 @@ export default function TodoItemCard({
 
             onEdit(task)
           }}
-          aria-label="Edit tugas"
-          title="Edit tugas"
-          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#f0dce7] bg-white px-2.5 text-[10px] font-semibold text-[#9b6682] transition hover:border-[#e8b4cd] hover:bg-[#fff2f7] hover:text-[#bd5d8b]"
+          className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#D99BA8]/75 bg-[#F5F4F2] px-2.5 text-[10px] font-semibold text-[#2A3D34] transition hover:bg-[#F4D6DC]/75"
         >
-          <Pencil size={11} />
+          <Pencil size={11} className="text-[#2A3D34]/75" />
           <span>Edit</span>
         </button>
 
@@ -309,9 +316,7 @@ export default function TodoItemCard({
           type="button"
           disabled={isDeleting}
           onClick={handleDeleteClick}
-          aria-label="Hapus tugas"
-          title="Hapus tugas"
-          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#f0dce7] bg-white px-2.5 text-[10px] font-semibold text-[#a17c8e] transition hover:border-[#efc2d0] hover:bg-[#fff1f2] hover:text-[#c45d75] disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#D99BA8]/75 bg-[#F5F4F2] px-2.5 text-[10px] font-semibold text-[#2A3D34] transition hover:bg-[#2A3D34] hover:text-[#F5F4F2] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Trash2 size={11} />
           <span>Hapus</span>

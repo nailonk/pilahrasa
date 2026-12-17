@@ -1,4 +1,3 @@
-
 import { useEffect, useRef } from 'react'
 import { Search, X } from 'lucide-react'
 
@@ -67,13 +66,14 @@ export default function TodoFilterBar({
   return (
     <div
       ref={containerRef}
-      className="mb-4 flex flex-col gap-3 rounded-xl border border-[#f2e3ec] bg-white p-3 shadow-[0_4px_18px_rgba(166,91,129,0.045)] sm:flex-row sm:items-center sm:justify-between"
+      style={{ backgroundColor: '#F5F4F2' }}
+      className="mb-4 flex flex-col gap-3 rounded-2xl border border-[#D99BA8]/75 p-3 shadow-[0_4px_14px_rgba(42,61,52,0.03)] sm:flex-row sm:items-center sm:justify-between"
     >
       {/* Search */}
       <div className="relative w-full sm:max-w-[340px] sm:flex-1">
         <Search
           size={15}
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#bd91a8]"
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#788E6C]"
         />
 
         <input
@@ -82,7 +82,7 @@ export default function TodoFilterBar({
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Cari nama atau keterangan tugas..."
           aria-label="Cari tugas"
-          className="w-full rounded-lg border border-[#f1dfe9] bg-[#fffafd] py-2.5 pl-9 pr-9 text-[11px] text-[#493747] outline-none transition-all placeholder:text-[10px] placeholder:text-[#b9a7b3] focus:border-[#e9a3c2] focus:bg-white focus:ring-3 focus:ring-[#f3c6db]/25"
+          className="w-full rounded-xl border border-[#D99BA8]/70 bg-[#faf9f7] py-2.5 pl-9 pr-9 text-[11px] text-[#2A3D34] outline-none transition-all placeholder:text-[10px] placeholder:text-[#2A3D34]/45 focus:border-[#D99BA8] focus:bg-[#F5F4F2] focus:ring-2 focus:ring-[#F4D6DC]"
         />
 
         {searchQuery && (
@@ -90,7 +90,7 @@ export default function TodoFilterBar({
             type="button"
             onClick={handleClearSearch}
             aria-label="Hapus pencarian"
-            className="absolute right-2 top-1/2 grid h-6 w-6 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-[#a88b9c] transition hover:bg-[#fceaf2] hover:text-[#c65f91]"
+            className="absolute right-2 top-1/2 grid h-6 w-6 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-[#2A3D34]/65 transition hover:bg-[#F4D6DC] hover:text-[#2A3D34]"
           >
             <X size={11} />
           </button>
@@ -99,11 +99,15 @@ export default function TodoFilterBar({
 
       {/* Filter tabs */}
       <div className="w-full overflow-x-auto sm:w-auto">
-        <div className="relative flex min-w-max items-center rounded-lg bg-[#fff4f8] p-1">
+        <div
+          style={{ backgroundColor: 'rgba(244, 214, 220, 0.45)' }}
+          className="relative flex min-w-max items-center rounded-xl border border-[#D99BA8]/60 p-1"
+        >
           <span
             ref={indicatorRef}
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-1 top-1 left-1 z-0 rounded-md bg-white shadow-[0_2px_7px_rgba(180,105,143,0.12)]"
+            style={{ backgroundColor: '#F4D6DC' }}
+            className="pointer-events-none absolute bottom-1 top-1 left-1 z-0 rounded-lg border border-[#D99BA8]/80 shadow-[0_2px_7px_rgba(42,61,52,0.06)]"
           />
 
           {tabs.map((tab) => {
@@ -131,10 +135,10 @@ export default function TodoFilterBar({
                     }
                   )
                 }}
-                className={`relative z-10 cursor-pointer whitespace-nowrap rounded-md px-3 py-2 text-[10px] transition-colors duration-200 sm:px-4 ${
+                className={`relative z-10 cursor-pointer whitespace-nowrap rounded-lg px-3 py-2 text-[10px] transition-colors duration-200 sm:px-4 ${
                   isActive
-                    ? 'font-bold text-[#ce6f9b]'
-                    : 'font-medium text-[#927d8b] hover:text-[#bd6b91]'
+                    ? 'font-bold text-[#2A3D34]'
+                    : 'font-medium text-[#2A3D34]/70 hover:text-[#2A3D34]'
                 }`}
               >
                 {tab}

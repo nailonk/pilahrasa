@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from 'react'
 import {
   Play,
@@ -32,7 +31,6 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
 
   const timerCardRef = useRef(null)
 
-  // Timer countdown
   useEffect(() => {
     if (!isRunning) return undefined
 
@@ -49,7 +47,6 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
     return () => clearInterval(interval)
   }, [isRunning])
 
-  // Animasi halus khusus pada timer card
   useEffect(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       return undefined
@@ -115,39 +112,51 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
   }
 
   return (
-    <div className="landing-page relative min-h-screen overflow-x-clip bg-[#FFF7FA] text-[#3F3540]">
-
+    <div
+      style={{ backgroundColor: '#F5F4F2', color: '#2A3D34' }}
+      className="landing-page relative min-h-screen overflow-x-clip"
+    >
       {/* Background */}
       <div
         aria-hidden="true"
-        className="pastel-dot-bg pointer-events-none fixed inset-0 z-0 opacity-50"
+        className="pastel-dot-bg pointer-events-none fixed inset-0 z-0 opacity-35"
       />
 
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed -left-16 top-28 z-0 h-56 w-56 rounded-full bg-[#F3DCE7]/60 blur-3xl"
+        style={{ backgroundColor: 'rgba(244, 214, 220, 0.55)' }}
+        className="pointer-events-none fixed -left-16 top-28 z-0 h-56 w-56 rounded-full blur-3xl"
       />
 
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed -right-20 top-64 z-0 h-64 w-64 rounded-full bg-[#EAD5E0]/50 blur-3xl"
+        style={{ backgroundColor: 'rgba(217, 155, 168, 0.25)' }}
+        className="pointer-events-none fixed -right-20 top-64 z-0 h-64 w-64 rounded-full blur-3xl"
       />
 
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed right-[14%] top-28 z-0 h-24 w-24 rounded-full border-2 border-[#EAD5E0]/70 bg-[#FFF7FA]/30"
+        style={{ backgroundColor: 'rgba(244, 214, 220, 0.25)' }}
+        className="pointer-events-none fixed right-[14%] top-28 z-0 h-24 w-24 rounded-full border-2 border-[#D99BA8]/65"
       />
 
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed bottom-20 left-[10%] z-0 h-12 w-28 rounded-full border border-[#EAD5E0]/70 bg-[#F3DCE7]/30"
+        style={{ backgroundColor: 'rgba(244, 214, 220, 0.35)' }}
+        className="pointer-events-none fixed bottom-20 left-[10%] z-0 h-12 w-28 rounded-full border border-[#D99BA8]/65"
       />
 
       {/* Navbar */}
-      <header className="sticky top-0 z-20 border-b border-[#EAD5E0] bg-white/90 backdrop-blur-md">
+      <header
+        style={{ backgroundColor: 'rgba(245, 244, 242, 0.92)' }}
+        className="sticky top-0 z-20 border-b border-[#D99BA8]/75 backdrop-blur-md"
+      >
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#EAD5E0] bg-[#F3DCE7]">
+            <div
+              style={{ backgroundColor: '#F4D6DC' }}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#D99BA8]/75"
+            >
               <img
                 src="/images/logo.png"
                 alt="Logo PilahRasa"
@@ -155,16 +164,16 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
               />
             </div>
 
-            <span className="text-base font-bold tracking-tight text-[#713B59]">
+            <span className="text-base font-bold tracking-tight text-[#2A3D34]">
               PilahRasa
             </span>
           </div>
 
-          <nav className="hidden items-center gap-7 text-sm font-medium text-[#8A7C87] md:flex">
-            <a href="#fitur" className="transition hover:text-[#713B59]">
+          <nav className="hidden items-center gap-7 text-sm font-medium text-[#2A3D34]/75 md:flex">
+            <a href="#fitur" className="transition hover:text-[#2A3D34]">
               Tentang
             </a>
-            <a href="#cara-kerja" className="transition hover:text-[#713B59]">
+            <a href="#cara-kerja" className="transition hover:text-[#2A3D34]">
               Cara Kerja
             </a>
           </nav>
@@ -173,7 +182,7 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
             <button
               type="button"
               onClick={onLogin}
-              className="soft-nyoy-btn rounded-full px-4 py-2 text-xs font-semibold text-[#713B59] hover:bg-[#F3DCE7]"
+              className="soft-nyoy-btn cursor-pointer rounded-full px-4 py-2 text-xs font-semibold text-[#2A3D34] transition hover:bg-[#F4D6DC]/65"
             >
               Masuk
             </button>
@@ -181,7 +190,8 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
             <button
               type="button"
               onClick={onGetStarted}
-              className="soft-nyoy-btn rounded-full bg-[#D96C9D] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#B94F7F]"
+              style={{ backgroundColor: '#2A3D34', color: '#F5F4F2' }}
+              className="soft-nyoy-btn cursor-pointer rounded-full px-5 py-2 text-xs font-semibold shadow-2xs transition hover:opacity-95"
             >
               Mulai Gratis
             </button>
@@ -192,15 +202,18 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
       {/* Hero */}
       <section className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 lg:grid-cols-2 lg:py-24">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EAD5E0] bg-[#F3DCE7] px-3.5 py-1 text-xs font-semibold text-[#713B59]">
+          <span
+            style={{ backgroundColor: '#F4D6DC' }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#D99BA8]/80 px-3.5 py-1 text-xs font-semibold text-[#2A3D34]"
+          >
             Pomodoro Timer &amp; To-Do List
           </span>
 
-          <h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight text-[#713B59] sm:text-5xl">
+          <h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight text-[#2A3D34] sm:text-5xl">
             Kelola waktu dan tugas dengan lebih teratur.
           </h1>
 
-          <p className="mt-4 max-w-xl text-base leading-relaxed text-[#8A7C87]">
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-[#2A3D34]/75">
             PilahRasa membantu mengatur daftar tugas, menjalankan sesi fokus,
             serta menyediakan waktu istirahat secara terjadwal dalam satu aplikasi.
           </p>
@@ -209,14 +222,16 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
             <button
               type="button"
               onClick={onGetStarted}
-              className="soft-nyoy-btn inline-flex items-center gap-2 rounded-full bg-[#D96C9D] px-7 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#B94F7F]"
+              style={{ backgroundColor: '#2A3D34', color: '#F5F4F2' }}
+              className="soft-nyoy-btn inline-flex cursor-pointer items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold shadow-sm transition hover:opacity-95"
             >
               Mulai Sekarang <ArrowRight size={16} />
             </button>
 
             <a
               href="#cara-kerja"
-              className="soft-nyoy-btn rounded-full border border-[#EAD5E0] bg-white px-6 py-3 text-sm font-semibold text-[#713B59] hover:bg-[#F3DCE7]"
+              style={{ backgroundColor: '#F5F4F2' }}
+              className="soft-nyoy-btn rounded-full border border-[#D99BA8]/80 px-6 py-3 text-sm font-semibold text-[#2A3D34] transition hover:bg-[#F4D6DC]/55"
             >
               Pelajari Cara Kerja
             </a>
@@ -226,33 +241,44 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
         {/* Timer */}
         <div
           ref={timerCardRef}
-          className="timer-card rounded-3xl border border-[#EAD5E0] bg-white p-7 shadow-[0_12px_35px_rgba(113,59,89,0.10)] will-change-transform"
+          style={{ backgroundColor: '#F5F4F2' }}
+          className="timer-card rounded-3xl border border-[#D99BA8]/80 p-7 shadow-[0_12px_32px_rgba(42,61,52,0.08)] will-change-transform"
         >
-          <div className="mx-auto flex max-w-xs rounded-xl border border-[#EAD5E0] bg-[#F3DCE7] p-1 text-xs">
-            <span className="flex-1 rounded-lg bg-white py-1.5 text-center font-semibold text-[#713B59] shadow-sm">
+          <div
+            style={{ backgroundColor: 'rgba(244, 214, 220, 0.5)' }}
+            className="mx-auto flex max-w-xs rounded-xl border border-[#D99BA8]/75 p-1 text-xs"
+          >
+            <span
+              style={{ backgroundColor: '#F5F4F2' }}
+              className="flex-1 rounded-lg border border-[#D99BA8]/60 py-1.5 text-center font-semibold text-[#2A3D34] shadow-2xs"
+            >
               Waktu Fokus
             </span>
-            <span className="flex-1 py-1.5 text-center text-[#8A7C87]">
+            <span className="flex-1 py-1.5 text-center text-[#2A3D34]/70">
               Istirahat
             </span>
           </div>
 
           <div className="my-7 flex justify-center">
             <div
-              className={`flex h-44 w-44 flex-col items-center justify-center rounded-full border-[9px] border-[#D96C9D] bg-[#FFF7FA] transition-transform duration-300 ${
+              style={{
+                backgroundColor: 'rgba(244, 214, 220, 0.25)',
+                borderColor: isRunning ? '#788E6C' : '#D99BA8',
+              }}
+              className={`flex h-44 w-44 flex-col items-center justify-center rounded-full border-[9px] transition-all duration-300 ${
                 isRunning ? 'scale-[1.03]' : 'scale-100'
               }`}
             >
-              <span className="text-3xl font-bold tracking-tight text-[#713B59]">
+              <span className="text-3xl font-bold tracking-tight text-[#2A3D34]">
                 {formatTime(secondsLeft)}
               </span>
-              <span className="mt-1 text-xs font-medium text-[#8A7C87]">
+              <span className="mt-1 text-xs font-medium text-[#2A3D34]/70">
                 Sesi Belajar
               </span>
             </div>
           </div>
 
-          <p className="mb-4 text-center text-[11px] font-medium text-[#8A7C87]">
+          <p className="mb-4 text-center text-[11px] font-medium text-[#2A3D34]/70">
             {isRunning
               ? 'Sesi fokus sedang berlangsung.'
               : 'Tekan mulai untuk mencoba timer.'}
@@ -263,7 +289,8 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
               type="button"
               onClick={() => setIsRunning((r) => !r)}
               disabled={secondsLeft === 0}
-              className="soft-nyoy-btn inline-flex items-center gap-2 rounded-full bg-[#D96C9D] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#B94F7F] disabled:cursor-not-allowed disabled:opacity-50"
+              style={{ backgroundColor: '#2A3D34', color: '#F5F4F2' }}
+              className="soft-nyoy-btn inline-flex cursor-pointer items-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isRunning ? <Pause size={14} /> : <Play size={14} />}
               {isRunning ? 'Jeda' : 'Mulai'}
@@ -275,9 +302,10 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
                 setIsRunning(false)
                 setSecondsLeft(25 * 60)
               }}
-              className="soft-nyoy-btn inline-flex items-center gap-1.5 rounded-full border border-[#EAD5E0] bg-white px-4 py-2.5 text-xs font-semibold text-[#713B59] hover:bg-[#F3DCE7]"
+              style={{ backgroundColor: '#F5F4F2' }}
+              className="soft-nyoy-btn inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#D99BA8]/80 px-4 py-2.5 text-xs font-semibold text-[#2A3D34] transition hover:bg-[#F4D6DC]/55"
             >
-              <RotateCcw size={13} /> Atur Ulang
+              <RotateCcw size={13} className="text-[#D99BA8]" /> Atur Ulang
             </button>
           </div>
         </div>
@@ -286,24 +314,28 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
       {/* Tentang PilahRasa */}
       <section
         id="fitur"
-        className="relative z-10 border-t border-[#EAD5E0] bg-white py-20"
+        style={{ backgroundColor: '#F5F4F2' }}
+        className="relative z-10 border-t border-[#D99BA8]/75 py-20"
       >
         <div className="mx-auto max-w-6xl px-6">
           <div className="grid gap-8 md:grid-cols-[0.9fr_1.3fr] md:gap-20">
             <div>
-              <span className="text-xs font-semibold tracking-[0.18em] text-[#B94F7F]">
+              <span className="text-xs font-semibold tracking-[0.18em] text-[#2A3D34]/65">
                 TENTANG PILAHRASA
               </span>
 
-              <h2 className="mt-3 max-w-sm text-3xl font-bold leading-tight tracking-tight text-[#713B59] md:text-4xl">
+              <h2 className="mt-3 max-w-sm text-3xl font-bold leading-tight tracking-tight text-[#2A3D34] md:text-4xl">
                 Membantu mengatur waktu dan menyelesaikan tugas secara terarah.
               </h2>
 
-              <div className="mt-6 h-[3px] w-11 rounded-full bg-[#D96C9D]" />
+              <div
+                style={{ backgroundColor: '#D99BA8' }}
+                className="mt-6 h-[3px] w-11 rounded-full"
+              />
             </div>
 
             <div className="flex items-center">
-              <p className="text-base leading-[2] text-[#8A7C87]">
+              <p className="text-base leading-[2] text-[#2A3D34]/80">
                 PilahRasa merupakan aplikasi yang menggabungkan metode Pomodoro
                 dan To-Do List untuk membantu pengguna mengelola aktivitas harian.
                 Aplikasi ini mengatur sesi fokus dan waktu istirahat secara otomatis,
@@ -316,8 +348,8 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
             </div>
           </div>
 
-          <div className="mt-16 border-t border-[#EAD5E0] pt-5">
-            <div className="flex flex-wrap justify-between gap-3 text-[10px] font-semibold tracking-[0.16em] text-[#8A7C87]">
+          <div className="mt-16 border-t border-dashed border-[#D99BA8]/80 pt-5">
+            <div className="flex flex-wrap justify-between gap-3 text-[10px] font-semibold tracking-[0.16em] text-[#2A3D34]/65">
               <span>TIME MANAGEMENT</span>
               <span>TASK ORGANIZATION</span>
               <span>FOCUS SESSION</span>
@@ -332,11 +364,11 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
         className="relative z-10 mx-auto max-w-6xl px-6 py-20"
       >
         <div className="max-w-xl">
-          <span className="text-xs font-semibold tracking-[0.18em] text-[#B94F7F]">
+          <span className="text-xs font-semibold tracking-[0.18em] text-[#2A3D34]/65">
             PANDUAN PENGGUNAAN
           </span>
 
-          <h2 className="mt-3 text-3xl font-bold tracking-tight text-[#713B59]">
+          <h2 className="mt-3 text-3xl font-bold tracking-tight text-[#2A3D34]">
             Cara Menggunakan PilahRasa
           </h2>
         </div>
@@ -345,17 +377,21 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
           {STEPS.map((item) => (
             <div
               key={item.step}
-              className="rounded-2xl border border-[#EAD5E0] bg-white p-6 transition-shadow duration-200 hover:shadow-[0_8px_24px_rgba(113,59,89,0.08)]"
+              style={{ backgroundColor: '#F5F4F2' }}
+              className="rounded-2xl border border-[#D99BA8]/75 p-6 transition-shadow duration-200 hover:shadow-[0_8px_24px_rgba(42,61,52,0.07)]"
             >
-              <span className="inline-block text-xs font-bold tracking-wider text-[#B94F7F]">
+              <span
+                style={{ backgroundColor: '#F4D6DC' }}
+                className="inline-block rounded-full border border-[#D99BA8]/70 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-[#2A3D34]"
+              >
                 LANGKAH {item.step}
               </span>
 
-              <h3 className="mt-2 text-base font-bold text-[#713B59]">
+              <h3 className="mt-3 text-base font-bold text-[#2A3D34]">
                 {item.title}
               </h3>
 
-              <p className="mt-2 text-sm leading-relaxed text-[#8A7C87]">
+              <p className="mt-2 text-sm leading-relaxed text-[#2A3D34]/75">
                 {item.desc}
               </p>
             </div>
@@ -363,13 +399,16 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
         </div>
 
         {/* CTA */}
-        <div className="mt-16 flex flex-col items-start justify-between gap-6 rounded-3xl border border-[#EAD5E0] bg-[#F3DCE7] p-8 sm:flex-row sm:items-center">
+        <div
+          style={{ backgroundColor: 'rgba(244, 214, 220, 0.55)' }}
+          className="mt-16 flex flex-col items-start justify-between gap-6 rounded-3xl border border-[#D99BA8]/80 p-8 sm:flex-row sm:items-center"
+        >
           <div>
-            <h3 className="text-2xl font-bold text-[#713B59]">
+            <h3 className="text-2xl font-bold text-[#2A3D34]">
               Mulai Atur Aktivitasmu
             </h3>
 
-            <p className="mt-1 text-sm text-[#8A7C87]">
+            <p className="mt-1 text-sm text-[#2A3D34]/75">
               Kelola tugas dan waktu fokus melalui satu aplikasi.
             </p>
           </div>
@@ -377,7 +416,8 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
           <button
             type="button"
             onClick={onGetStarted}
-            className="soft-nyoy-btn rounded-full bg-[#D96C9D] px-7 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#B94F7F]"
+            style={{ backgroundColor: '#2A3D34', color: '#F5F4F2' }}
+            className="soft-nyoy-btn cursor-pointer rounded-full px-7 py-3 text-sm font-semibold shadow-2xs transition hover:opacity-95"
           >
             Buka Aplikasi
           </button>
@@ -385,17 +425,20 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
       </section>
 
       {/* Footer */}
-      <footer className="relative z-10 border-t border-[#EAD5E0] bg-white py-8 text-xs text-[#8A7C87]">
+      <footer
+        style={{ backgroundColor: '#F5F4F2' }}
+        className="relative z-10 border-t border-[#D99BA8]/75 py-8 text-xs text-[#2A3D34]/70"
+      >
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 sm:flex-row">
           <span>
             © {new Date().getFullYear()} PilahRasa. Semua hak dilindungi.
           </span>
 
           <div className="flex gap-6">
-            <a href="#fitur" className="transition hover:text-[#713B59]">
+            <a href="#fitur" className="transition hover:text-[#2A3D34]">
               Tentang
             </a>
-            <a href="#cara-kerja" className="transition hover:text-[#713B59]">
+            <a href="#cara-kerja" className="transition hover:text-[#2A3D34]">
               Cara Kerja
             </a>
           </div>
