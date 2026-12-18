@@ -3,7 +3,6 @@ import pool from '../config/db.js';
 
 export const startSession = async (req, res) => {
   try {
-    // Identitas berasal dari JWT Supabase yang sudah diverifikasi.
     const { id, email, fullName } = req.user;
 
     if (!id || !email) {
@@ -20,7 +19,6 @@ export const startSession = async (req, res) => {
       email: normalizedEmail,
     });
 
-    // Ambil profil berdasarkan UUID Supabase Auth.
     const result = await pool.query(
       `SELECT id, email, username
        FROM public.users
@@ -29,7 +27,6 @@ export const startSession = async (req, res) => {
       [id]
     );
 
-    // Profil seharusnya sudah dibuat oleh database trigger.
     if (result.rows.length === 0) {
       console.error('AUTH PROFILE NOT FOUND:', {
         id,
@@ -43,7 +40,6 @@ export const startSession = async (req, res) => {
 
     const user = result.rows[0];
 
-    // Pastikan email profil sesuai dengan identitas Auth.
     if (user.email.trim().toLowerCase() !== normalizedEmail) {
       console.warn('AUTH EMAIL MISMATCH:', {
         id,
@@ -56,7 +52,6 @@ export const startSession = async (req, res) => {
       });
     }
 
-    // Perbarui nama jika metadata nama tersedia.
     const updatedUser = await pool.query(
       `UPDATE public.users
        SET username = COALESCE($2, username)

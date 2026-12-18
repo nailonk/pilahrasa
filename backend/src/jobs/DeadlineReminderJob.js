@@ -1,4 +1,4 @@
-
+import cron from 'node-cron';
 import pool from '../config/db.js';
 import {
   createNotification,
@@ -7,6 +7,7 @@ import {
 } from '../services/NotificationService.js';
 
 let isRunning = false;
+let schedulerStarted = false;
 
 const formatDeadline = (deadline) => {
   return new Intl.DateTimeFormat('id-ID', {
@@ -44,8 +45,6 @@ export const runDeadlineReminderJob = async () => {
         const title = 'Deadline tugasmu semakin dekat ⏰';
         const message = `Yuk, selesaikan "${task.title}" sebelum ${deadlineText}. Kamu pasti bisa!`;
 
-        // Pemeriksaan duplikasi, termasuk notifikasi lama
-        // yang belum memiliki dedupe_key.
         const rule = await canCreateNotification({
           userId: task.user_id,
           title,
@@ -64,8 +63,6 @@ export const runDeadlineReminderJob = async () => {
           title,
           message,
           type: 'deadline',
-          url: '/',
-          sendPush: true,
           dedupeKey: deadlineKey,
         });
 
@@ -88,4 +85,27 @@ export const runDeadlineReminderJob = async () => {
   } finally {
     isRunning = false;
   }
+};
+
+export const startNotificationScheduler = () => {
+  if (schedulerStarted) {
+    console.log('Notification scheduler sudah berjalan.');
+    return;
+  }
+
+  schedulerStarted = true;
+
+  console.log('Notification scheduler berhasil dijalankan.');
+
+  runDeadlineReminderJob();
+
+  cron.schedule(
+    '*/15 * * * *',
+    () => {
+      runDeadlineReminderJob();
+    },
+    {
+      timezone: 'Asia/Jakarta',
+    }
+  );
 };

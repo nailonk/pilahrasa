@@ -13,8 +13,6 @@ const router = express.Router();
 
 router.use(verifySupabaseToken);
 
-
-// Sesuaikan '/active' atau '/session/active' dengan prefix mount router di app.js
 router.get('/active', getActiveSession);
 router.post('/', startSession);
 router.patch('/:id', finishSession);

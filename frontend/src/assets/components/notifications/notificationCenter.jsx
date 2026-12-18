@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   Bell,
-  BellRing,
   CheckCheck,
   Trash2,
   X,
@@ -10,42 +9,12 @@ import {
 
 import { apiFetch } from '../../../lib/api';
 
-// Mengubah VAPID Public Key ke format Uint8Array
-const urlBase64ToUint8Array = (base64String) => {
-  const padding = '='.repeat(
-    (4 - (base64String.length % 4)) % 4
-  );
-
-  const base64 = (base64String + padding)
-    .replace(/-/g, '+')
-    .replace(/_/g, '/');
-
-  const rawData = window.atob(base64);
-
-  return Uint8Array.from(
-    [...rawData].map((char) => char.charCodeAt(0))
-  );
-};
-
 export default function NotificationCenter() {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  // Status izin notifikasi browser
-  const [browserPermission, setBrowserPermission] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      'Notification' in window
-        ? Notification.permission
-        : 'unsupported'
-  );
-
-  const [browserLoading, setBrowserLoading] = useState(false);
-  const [pushSubscribed, setPushSubscribed] = useState(false);
-  const [browserError, setBrowserError] = useState('');
   const [deleteAllLoading, setDeleteAllLoading] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
@@ -81,87 +50,6 @@ export default function NotificationCenter() {
     }
   };
 
-  // Mengaktifkan Browser Push Notification
-  const handleEnableBrowserNotification = async () => {
-    try {
-      setBrowserLoading(true);
-      setBrowserError('');
-
-      // Periksa dukungan browser
-      if (
-        !('serviceWorker' in navigator) ||
-        !('Notification' in window) ||
-        !('PushManager' in window)
-      ) {
-        throw new Error(
-          'Browser ini belum mendukung Web Push Notification.'
-        );
-      }
-
-      // Periksa VAPID Public Key
-      const publicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
-
-      if (!publicKey) {
-        throw new Error(
-          'VAPID Public Key belum diatur di frontend/.env.'
-        );
-      }
-
-      // Periksa izin browser
-      let permission = Notification.permission;
-
-      if (permission !== 'granted') {
-        permission = await Notification.requestPermission();
-      }
-
-      setBrowserPermission(permission);
-
-      if (permission !== 'granted') {
-        throw new Error(
-          permission === 'denied'
-            ? 'Izin notifikasi ditolak. Ubah melalui pengaturan situs di Chrome.'
-            : 'Izin notifikasi belum diberikan.'
-        );
-      }
-
-      await navigator.serviceWorker.register('/sw.js');
-      const registration = await navigator.serviceWorker.ready;
-      let subscription =
-        await registration.pushManager.getSubscription();
-      if (!subscription) {
-        subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey:
-            urlBase64ToUint8Array(publicKey),
-        });
-      }
-
-      // Kirim subscription ke backend
-      await apiFetch('/notification/push-subscription', {
-        method: 'POST',
-        body: JSON.stringify(subscription),
-      });
-
-      setPushSubscribed(true);
-      setBrowserError('');
-
-      console.log(
-        'Push subscription berhasil disimpan.'
-      );
-    } catch (err) {
-      console.error(
-        'ENABLE PUSH NOTIFICATION ERROR:',
-        err
-      );
-
-      setBrowserError(
-        err.message || 'Gagal mengaktifkan notifikasi browser.'
-      );
-    } finally {
-      setBrowserLoading(false);
-    }
-  };
-
   // Memperbarui jumlah notifikasi secara berkala
   useEffect(() => {
     fetchUnreadCount();
@@ -171,32 +59,6 @@ export default function NotificationCenter() {
     }, 30000);
 
     return () => clearInterval(interval);
-  }, []);
-
-  // Memperbarui status izin browser
-  useEffect(() => {
-    if (
-      typeof window === 'undefined' ||
-      !('Notification' in window)
-    ) {
-      return;
-    }
-
-    const updatePermission = () => {
-      setBrowserPermission(Notification.permission);
-    };
-
-    document.addEventListener(
-      'visibilitychange',
-      updatePermission
-    );
-
-    return () => {
-      document.removeEventListener(
-        'visibilitychange',
-        updatePermission
-      );
-    };
   }, []);
 
   // Membuka panel dan mengambil daftar notifikasi
@@ -379,27 +241,6 @@ export default function NotificationCenter() {
               </div>
 
               <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-                {/* AKTIFKAN NOTIFIKASI BROWSER */}
-                <button
-                  type="button"
-                  onClick={handleEnableBrowserNotification}
-                  disabled={browserLoading}
-                  title={
-                    browserLoading
-                      ? 'Mengaktifkan notifikasi...'
-                      : pushSubscribed
-                        ? 'Subscription notifikasi tersimpan'
-                        : 'Aktifkan notifikasi browser'
-                  }
-                  aria-label="Aktifkan notifikasi browser"
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#2A3D34]/80 transition hover:bg-[#F4D6DC]/65 hover:text-[#2A3D34] disabled:cursor-wait disabled:opacity-50"
-                >
-                  <BellRing
-                    size={16}
-                    className={pushSubscribed ? 'text-[#788E6C]' : 'text-[#2A3D34]'}
-                  />
-                </button>
-
                 {/* TANDAI SEMUA DIBACA */}
                 {unreadCount > 0 && (
                   <button
@@ -438,31 +279,6 @@ export default function NotificationCenter() {
                 </button>
               </div>
             </div>
-
-            {/* ERROR BROWSER PUSH */}
-            {browserError && (
-              <div
-                style={{ backgroundColor: '#F4D6DC' }}
-                className="border-b border-[#D99BA8]/80 px-4 py-2"
-              >
-                <p className="break-words text-xs font-medium text-[#2A3D34]">
-                  {browserError}
-                </p>
-              </div>
-            )}
-
-            {/* STATUS BROWSER */}
-            {browserPermission === 'denied' && (
-              <div
-                style={{ backgroundColor: 'rgba(244, 214, 220, 0.55)' }}
-                className="border-b border-[#D99BA8]/75 px-4 py-2"
-              >
-                <p className="text-xs text-[#2A3D34]/85">
-                  Izin notifikasi browser sedang diblokir.
-                  Ubah izin melalui pengaturan situs di browser.
-                </p>
-              </div>
-            )}
 
             {/* ERROR OPERASI NOTIFIKASI */}
             {error && (

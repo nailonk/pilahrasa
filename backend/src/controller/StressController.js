@@ -1,5 +1,4 @@
 import pool from '../config/db.js';
-import { createNotification } from '../services/NotificationService.js';
 
 const PERIOD_DAYS_MAP = {
   Hari: 1,
@@ -25,166 +24,12 @@ const calculateScorePercent = (completedTasks, pendingTasks) => {
   return `${calculateTaskScore(completedTasks, pendingTasks)}%`;
 };
 
-export const createStressLog = async (req, res) => {
-  try {
-    const userId = getUserId(req);
-
-    if (!userId) {
-      return res.status(401).json({
-        message: 'Pengguna tidak terautentikasi.',
-      });
-    }
-
-    const {
-      stressLevel,
-      moodLabel,
-      triggerNote = null,
-      logDate = null,
-    } = req.body;
-
-    // Validasi tingkat stres 1–5.
-    const level = Number(stressLevel);
-
-    if (
-      !Number.isInteger(level) ||
-      level < 1 ||
-      level > 5
-    ) {
-      return res.status(400).json({
-        message: 'Tingkat stres harus berupa angka 1 sampai 5.',
-      });
-    }
-
-    // Mood wajib diisi.
-    if (
-      typeof moodLabel !== 'string' ||
-      !moodLabel.trim()
-    ) {
-      return res.status(400).json({
-        message: 'Mood wajib diisi.',
-      });
-    }
-
-    if (moodLabel.trim().length > 50) {
-      return res.status(400).json({
-        message: 'Mood maksimal 50 karakter.',
-      });
-    }
-
-    // Catatan pemicu bersifat opsional.
-    if (
-      triggerNote !== null &&
-      typeof triggerNote !== 'string'
-    ) {
-      return res.status(400).json({
-        message: 'Catatan pemicu harus berupa teks.',
-      });
-    }
-
-    if (
-      typeof triggerNote === 'string' &&
-      triggerNote.length > 500
-    ) {
-      return res.status(400).json({
-        message: 'Catatan pemicu maksimal 500 karakter.',
-      });
-    }
-
-    // Tanggal opsional dengan format YYYY-MM-DD.
-    if (
-      logDate !== null &&
-      (
-        typeof logDate !== 'string' ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(logDate) ||
-        Number.isNaN(Date.parse(`${logDate}T00:00:00Z`)) ||
-        new Date(`${logDate}T00:00:00Z`).toISOString().slice(0, 10) !== logDate
-      )
-    ) {
-      return res.status(400).json({
-        message: 'Format tanggal harus YYYY-MM-DD.',
-      });
-    }
-
-    // Simpan catatan stres.
-    const result = await pool.query(
-      `INSERT INTO public.stress_logs (
-        user_id,
-        stress_level,
-        mood_label,
-        trigger_note,
-        log_date
-      )
-      VALUES (
-        $1,
-        $2,
-        $3,
-        $4,
-        COALESCE($5::date, (NOW() AT TIME ZONE 'Asia/Jakarta')::date)
-      )
-      RETURNING
-        id,
-        user_id,
-        stress_level,
-        mood_label,
-        trigger_note,
-        log_date,
-        created_at`,
-      [
-        userId,
-        level,
-        moodLabel.trim(),
-        triggerNote?.trim() || null,
-        logDate,
-      ]
-    );
-
-    const stressLog = result.rows[0];
-
-    // Notifikasi hanya untuk tingkat stres 4 dan 5.
-    let notificationResult = null;
-
-    if (level >= 4) {
-      try {
-        notificationResult = await createNotification({
-          userId,
-          title: 'Jangan Lupa Jaga Dirimu 💜',
-          message:
-            'Kamu sedang mencatat tingkat stres yang cukup tinggi. Coba luangkan waktu sejenak untuk beristirahat dan melakukan hal yang membuatmu nyaman.',
-          type: 'stress',
-          url: '/',
-          sendPush: true,
-          dedupeKey: `stress-log-${stressLog.id}`,
-        });
-      } catch (notificationError) {
-        // Catatan tetap berhasil disimpan meskipun notifikasi gagal.
-        console.error(
-          'STRESS LOG - NOTIFICATION ERROR:',
-          notificationError
-        );
-      }
-    }
-
-    return res.status(201).json({
-      message: 'Catatan stres berhasil disimpan.',
-      data: {
-        ...stressLog,
-        notificationSent: Boolean(
-          notificationResult && !notificationResult.skipped
-        ),
-      },
-    });
-  } catch (err) {
-    console.error('STRESS CONTROLLER - CREATE LOG ERROR:', err);
-
-    return res.status(500).json({
-      message: 'Gagal menyimpan catatan stres.',
-      error: err.message,
-    });
-  }
-};
 export const startSession = async (req, res) => {
   try {
     const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ message: 'Pengguna tidak terautentikasi.' });
+    }
 
     return res.status(201).json({
       message: 'Sesi berhasil dimulai',
@@ -206,6 +51,9 @@ export const startSession = async (req, res) => {
 export const getTaskStats = async (req, res) => {
   try {
     const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ message: 'Pengguna tidak terautentikasi.' });
+    }
 
     const result = await pool.query(
       `SELECT
@@ -248,6 +96,10 @@ export const getTaskStats = async (req, res) => {
 export const getProductivitySummary = async (req, res) => {
   try {
     const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ message: 'Pengguna tidak terautentikasi.' });
+    }
+
     const rawPeriod = String(req.query.period || 'Minggu');
     const days = PERIOD_DAYS_MAP[rawPeriod] ?? 7;
 
@@ -296,6 +148,9 @@ export const getProductivitySummary = async (req, res) => {
 export const getWeeklyTaskChart = async (req, res) => {
   try {
     const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ message: 'Pengguna tidak terautentikasi.' });
+    }
 
     const result = await pool.query(
       `WITH week_days AS (
@@ -362,6 +217,9 @@ export const getWeeklyTaskChart = async (req, res) => {
 export const getTaskCompletionDonut = async (req, res) => {
   try {
     const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ message: 'Pengguna tidak terautentikasi.' });
+    }
 
     const result = await pool.query(
       `SELECT
@@ -396,6 +254,9 @@ export const getTaskCompletionDonut = async (req, res) => {
 export const getFocusChart = async (req, res) => {
   try {
     const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ message: 'Pengguna tidak terautentikasi.' });
+    }
 
     const result = await pool.query(
       `SELECT
@@ -429,28 +290,27 @@ export const getFocusChart = async (req, res) => {
   }
 };
 
-// Label selalu lengkap, data kosong diisi 0. Semua dihitung dari kalender WIB hari ini.
 const PRODUCTIVITY_CHART_CONFIG = {
-  // Hari ini, per 2 jam (12 batang)
+
   Hari: {
     where: `local_ts::date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date`,
     bucket: `FLOOR(EXTRACT(HOUR FROM local_ts) / 2)::int`,
     labels: Array.from({ length: 12 }, (_, i) => `${String(i * 2).padStart(2, '0')}:00`),
   },
-  // Minggu ini, Senin sampai Minggu
+
   Minggu: {
     where: `local_ts::date >= date_trunc('week', NOW() AT TIME ZONE 'Asia/Jakarta')::date
             AND local_ts::date < date_trunc('week', NOW() AT TIME ZONE 'Asia/Jakarta')::date + 7`,
     bucket: `(local_ts::date - date_trunc('week', NOW() AT TIME ZONE 'Asia/Jakarta')::date)`,
     labels: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'],
   },
-  // Bulan ini, per minggu (tanggal 22 ke atas masuk Mgg 4)
+
   Bulan: {
     where: `date_trunc('month', local_ts) = date_trunc('month', NOW() AT TIME ZONE 'Asia/Jakarta')`,
     bucket: `LEAST((EXTRACT(DAY FROM local_ts)::int - 1) / 7, 3)`,
     labels: ['Mgg 1', 'Mgg 2', 'Mgg 3', 'Mgg 4'],
   },
-  // Tahun ini, per bulan
+  
   Tahun: {
     where: `date_trunc('year', local_ts) = date_trunc('year', NOW() AT TIME ZONE 'Asia/Jakarta')`,
     bucket: `EXTRACT(MONTH FROM local_ts)::int - 1`,
@@ -461,6 +321,10 @@ const PRODUCTIVITY_CHART_CONFIG = {
 export const getProductivityChart = async (req, res) => {
   try {
     const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ message: 'Pengguna tidak terautentikasi.' });
+    }
+
     const rawPeriod = String(req.query.period || 'Minggu');
     const cfg = PRODUCTIVITY_CHART_CONFIG[rawPeriod] || PRODUCTIVITY_CHART_CONFIG.Minggu;
 

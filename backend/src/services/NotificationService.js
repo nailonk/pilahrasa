@@ -1,6 +1,4 @@
-
 import pool from '../config/db.js';
-import { sendPushToUser } from './PushNotificationService.js';
 
 /**
  * Membuat identitas unik pengingat deadline.
@@ -16,9 +14,6 @@ export const createDeadlineDedupeKey = (taskId, deadline) => {
   return `deadline:${taskId}:${timestamp}`;
 };
 
-/**
- * Memeriksa duplikasi sebelum membuat notifikasi.
- */
 export const canCreateNotification = async ({
   userId,
   title,
@@ -65,16 +60,13 @@ export const canCreateNotification = async ({
 };
 
 /**
- * Membuat notifikasi in-app.
- * Push hanya dikirim jika diminta secara eksplisit.
+ * Membuat notifikasi in-app saja (push ke HP/browser dimatikan).
  */
 export const createNotification = async ({
   userId,
   title,
   message,
   type = 'general',
-  url = '/',
-  sendPush = false,
   dedupeKey = null,
 }) => {
   if (!userId || !title || !message) {
@@ -108,25 +100,9 @@ export const createNotification = async ({
     };
   }
 
-  const notification = result.rows[0];
-
-  let pushResult = null;
-
-  if (sendPush) {
-    try {
-      pushResult = await sendPushToUser(userId, {
-        title,
-        message,
-        url,
-      });
-    } catch (error) {
-      console.error('SEND PUSH NOTIFICATION ERROR:', error);
-    }
-  }
-
   return {
-    notification,
-    push: pushResult,
+    notification: result.rows[0],
+    push: null,
     skipped: false,
   };
 };

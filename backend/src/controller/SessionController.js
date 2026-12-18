@@ -1,13 +1,11 @@
 import pool from '../config/db.js';
 import { createNotification } from '../services/NotificationService.js';
 
-// Validasi UUID umum (semua versi)
 const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const VALID_SESSION_TYPES = ['focus', 'break'];
 
-// Rumus penentuan short break & long break di backend
 export function calculateSessionBreaks(rawDurationMinutes) {
   const duration = Math.max(0, Math.round(Number(rawDurationMinutes) || 0));
 
@@ -27,7 +25,6 @@ export function calculateSessionBreaks(rawDurationMinutes) {
   const shortBreakDuration = 5;
   const shortBreakTriggers = [];
 
-  // Short break hanya ada jika fokus masih berlanjut setelah menit ke-30
   for (let minute = 30; minute < duration; minute += 30) {
     shortBreakTriggers.push(minute);
   }
@@ -35,7 +32,6 @@ export function calculateSessionBreaks(rawDurationMinutes) {
   const shortBreakCount = shortBreakTriggers.length;
   const totalShortBreakMinutes = shortBreakCount * shortBreakDuration;
 
-  // Jika tidak ada short break, durasinya 0
   const shortBreakMinutes = shortBreakCount > 0 ? shortBreakDuration : 0;
 
   const longBreakMinutes = Math.min(
@@ -97,10 +93,9 @@ export function calculateSessionBreaks(rawDurationMinutes) {
   };
 }
 
-// Mulai sesi baru
 export const startSession = async (req, res) => {
   try {
-    // Identitas pengguna diambil dari token Supabase
+
     const userId = req.user.id;
 
     const {

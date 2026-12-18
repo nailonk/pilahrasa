@@ -13,8 +13,6 @@ for (const key of requiredEnv) {
   }
 }
 
-// Scope Google Calendar yang sudah kita daftarkan
-
 export const CALENDAR_SCOPES = [
   'https://www.googleapis.com/auth/calendar.events',
   'openid',

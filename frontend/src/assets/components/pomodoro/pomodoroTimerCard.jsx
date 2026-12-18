@@ -8,7 +8,6 @@ const TABS = [
   { type: 'long_break', label: 'Istirahat Panjang' },
 ]
 
-// Hitung posisi segmen & sisa detik segmen aktif berdasarkan elapsedSeconds sejak started_at
 function computePositionFromElapsed(timeline, elapsedSeconds) {
   if (!timeline.length) {
     return { segIndex: 0, segTimeLeft: 25 * 60, isFinishedAll: false }
@@ -28,7 +27,6 @@ function computePositionFromElapsed(timeline, elapsedSeconds) {
     remainingElapsed -= segDurationSec
   }
 
-  // Seluruh durasi timeline sudah terlewati
   return {
     segIndex: timeline.length - 1,
     segTimeLeft: 0,
@@ -37,10 +35,28 @@ function computePositionFromElapsed(timeline, elapsedSeconds) {
 }
 
 export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
-  const timeline = task?.break_plan?.timeline ?? []
-  const plan = task?.break_plan
-  const taskId = task?.id ?? null
-  const totalMinutes = plan?.sessionDurationMinutes ?? 0
+  // [PERUBAHAN 1] Ref dipindah ke atas karena dipakai effect lockedTask.
+  const sessionIdRef = useRef(null)
+  const finishedAllRef = useRef(false)
+
+  const [lockedTask, setLockedTask] = useState(task)
+
+  // [PERUBAHAN 1] Selama sesi berjalan (atau baru selesai), snapshot tugas dikunci:
+  // tidak dihapus dan break_plan tidak ditimpa oleh parent.
+  useEffect(() => {
+    setLockedTask((prev) => {
+      const sessionBerjalan = sessionIdRef.current !== null || finishedAllRef.current
+      if (prev && sessionBerjalan && (!task || task.id === prev.id)) {
+        return prev
+      }
+      return task
+    })
+  }, [task])
+
+  const activeTask = lockedTask ?? task
+  const timeline = activeTask?.break_plan?.timeline ?? []
+  const plan = activeTask?.break_plan
+  const taskId = activeTask?.id ?? null
 
   const [segIndex, setSegIndex] = useState(0)
   const [timeLeft, setTimeLeft] = useState((timeline[0]?.durationMinutes ?? 25) * 60)
@@ -48,20 +64,18 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [popupBanner, setPopupBanner] = useState(null)
 
-  // State animasi JS: stagger entrance, kontrol spring pop, dan micro-shift kartu
   const [visibleSections, setVisibleSections] = useState(0)
   const [btnBouncing, setBtnBouncing] = useState(false)
   const cardRefs = useRef({})
 
-  const sessionIdRef = useRef(null)
   const isStartingRef = useRef(false)
+  const hasCompletedFocusRef = useRef(false)
   const endAtRef = useRef(0)
 
   const currentSeg = timeline[segIndex]
   const mode = currentSeg?.type ?? 'focus'
   const isBreakMode = mode !== 'focus'
 
-  // Muncul bertahap (stagger) menggunakan JS timer saat komponen/tugas dimuat
   useEffect(() => {
     setVisibleSections(0)
     const totalCards = 1
@@ -74,7 +88,6 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
     return () => timers.forEach(clearTimeout)
   }, [taskId])
 
-  // Efek geser halus mengikuti posisi horizontal kursor (JS mouse event)
   const handleCardMouseMove = (e, key) => {
     const el = cardRefs.current[key]
     if (!el) return
@@ -85,35 +98,39 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
 
   const handleCardMouseLeave = (key) => {
     const el = cardRefs.current[key]
-    if (!el) return
-    el.style.transform = 'translate3d(0px, 0px, 0)'
+    if (el) el.style.transform = 'translate3d(0px, 0px, 0)'
   }
 
   const triggerPopup = useCallback((title, message, tone = 'focus') => {
     setPopupBanner({ title, message, tone })
   }, [])
 
-  const sendPomodoroEvent = useCallback(
-    async (sessionId, event, segmentIndex, durationMinutes) => {
-      if (!sessionId) return
+  // [PERUBAHAN 2] Fungsi baru: dipanggil hanya saat SEGMEN TERAKHIR habis.
+  const finishAll = useCallback(async () => {
+    if (hasCompletedFocusRef.current) return
+    hasCompletedFocusRef.current = true
 
-      try {
-        await apiFetch('/notification/pomodoro-event', {
-          method: 'POST',
-          body: JSON.stringify({
-            session_id: sessionId,
-            event,
-            segment_index: segmentIndex,
-            duration_minutes: durationMinutes,
-          }),
+    const id = sessionIdRef.current
+    try {
+      if (id) {
+        await apiFetch(`/session/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'completed' }),
         })
-      } catch (err) {
-        // Kegagalan notifikasi tidak menghentikan timer.
-        console.error('POMODORO NOTIFICATION ERROR:', err)
       }
-    },
-    []
-  )
+      sessionIdRef.current = null
+      onSessionCompleted?.(taskId) // baru sekarang tugas jadi "done"
+      triggerPopup(
+        'Seluruh Rangkaian Selesai!',
+        'Tugas ditandai selesai. Semua sesi fokus dan istirahat telah rampung.',
+        'done'
+      )
+    } catch (err) {
+      hasCompletedFocusRef.current = false
+      console.error('FINISH SESSION ERROR:', err)
+      alert(err.message || 'Gagal menyelesaikan sesi')
+    }
+  }, [taskId, onSessionCompleted, triggerPopup])
 
   useEffect(() => {
     if (!popupBanner) return undefined
@@ -126,6 +143,7 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
   const cancelSession = useCallback(async () => {
     const id = sessionIdRef.current
     sessionIdRef.current = null
+    hasCompletedFocusRef.current = false
     if (!id) return
     try {
       await apiFetch(`/session/${id}`, {
@@ -137,12 +155,14 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
     }
   }, [])
 
-  // Pulihkan sesi aktif dari backend saat tugas berubah atau komponen dimuat ulang
+  // Restore sesi aktif saat task berganti / halaman di-refresh
   useEffect(() => {
     let cancelled = false
     const defaultSecs = (timeline[0]?.durationMinutes ?? 25) * 60
 
     sessionIdRef.current = null
+    hasCompletedFocusRef.current = false
+    finishedAllRef.current = false // [PERUBAHAN 3]
     setSegIndex(0)
     setIsRunning(false)
     setTimeLeft(defaultSecs)
@@ -161,7 +181,6 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
 
         const activeSession = res?.active ? res.data : null
 
-        // Hanya pulihkan jika sesi aktif milik tugas yang sedang dipilih
         if (activeSession && activeSession.task_id === taskId && !activeSession.ended_at) {
           sessionIdRef.current = activeSession.id
 
@@ -176,9 +195,11 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
             endAtRef.current = Date.now() + pos.segTimeLeft * 1000
             setIsRunning(true)
           } else {
-            // Waktu sesi sudah habis saat user berada di halaman lain
+            // [PERUBAHAN 3] Semua segmen sudah lewat saat halaman dibuka lagi
             setTimeLeft(0)
-            setIsRunning(true)
+            setIsRunning(false)
+            finishedAllRef.current = true
+            finishAll()
           }
         }
       } catch (err) {
@@ -190,9 +211,8 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taskId, totalMinutes])
+  }, [taskId])
 
-  // Timer berjalan (berbasis waktu nyata)
   useEffect(() => {
     if (!isRunning) return undefined
     const timer = setInterval(() => {
@@ -201,56 +221,34 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
     return () => clearInterval(timer)
   }, [isRunning])
 
-  // Segmen habis -> lanjut otomatis ke segmen berikutnya
+  // [PERUBAHAN 4] Pergantian segmen: tidak lagi menandai tugas selesai di tengah jalan.
   useEffect(() => {
     if (!isRunning || timeLeft !== 0 || !currentSeg) return
-    const sessionIdForEvents = sessionIdRef.current
-
-    const hasLaterFocus = timeline.slice(segIndex + 1).some((s) => s.type === 'focus')
-
-    // Fokus terakhir selesai -> tutup sesi, backend menandai tugas 'done'
-    if (currentSeg.type === 'focus' && !hasLaterFocus) {
-      const id = sessionIdRef.current
-      sessionIdRef.current = null
-      if (id) {
-        apiFetch(`/session/${id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ status: 'completed' }),
-        })
-          .then(() => {
-            onSessionCompleted?.(taskId)
-            triggerPopup(
-              'Sesi Fokus Selesai!',
-              'Tugas ditandai selesai. Nikmati waktu istirahatmu.',
-              'done'
-            )
-          })
-          .catch((err) => {
-            console.error('FINISH SESSION ERROR:', err)
-            alert(err.message || 'Gagal menyelesaikan sesi')
-          })
-      }
-    }
 
     const next = segIndex + 1
+
     if (next < timeline.length) {
       const nextSeg = timeline[next]
-      const secs = nextSeg.durationMinutes * 60
+      const secs = Math.max(0, (Number(nextSeg.durationMinutes) || 0) * 60)
       endAtRef.current = Date.now() + secs * 1000
       setSegIndex(next)
       setTimeLeft(secs)
-    } else {
-      // Semua selesai (termasuk istirahat panjang)
-      setIsRunning(false)
-      triggerPopup(
-        'Seluruh Rangkaian Selesai!',
-        'Semua sesi fokus dan istirahat telah rampung.',
-        'done'
-      )
-    }
-  }, [isRunning, timeLeft, currentSeg, segIndex, timeline, taskId, onSessionCompleted, triggerPopup])
 
-  // Saat fokus, tampilkan sisa total waktu fokus (bukan hanya potongan segmen)
+      if (currentSeg.type === 'focus' && nextSeg.type !== 'focus') {
+        triggerPopup(
+          'Sesi Fokus Selesai!',
+          'Waktunya istirahat. Tugas akan ditandai selesai setelah semua sesi rampung.',
+          'focus'
+        )
+      }
+    } else {
+      // segmen terakhir habis -> baru selesaikan semuanya
+      setIsRunning(false)
+      finishedAllRef.current = true
+      finishAll()
+    }
+  }, [isRunning, timeLeft, currentSeg, segIndex, timeline, triggerPopup, finishAll])
+
   const displaySeconds =
     mode === 'focus'
       ? timeLeft +
@@ -260,7 +258,6 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
           .reduce((sum, s) => sum + s.durationMinutes * 60, 0)
       : timeLeft
 
-  // Hitung persentase progress segmen aktif untuk cincin melingkar
   const currentSegTotalSec = Math.max(1, (currentSeg?.durationMinutes ?? 25) * 60)
   const segProgressPct = Math.min(
     100,
@@ -279,7 +276,7 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
     setBtnBouncing(true)
     setTimeout(() => setBtnBouncing(false), 260)
 
-    if (!task) {
+    if (!activeTask) {
       alert('Pilih tugas dulu dari daftar.')
       return
     }
@@ -293,14 +290,16 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
       return
     }
 
-    // Mulai sesi di backend saat pertama kali dijalankan
+    finishedAllRef.current = false // [PERUBAHAN 5]
+
     if (segIndex === 0 && !sessionIdRef.current) {
       isStartingRef.current = true
+      hasCompletedFocusRef.current = false
       setIsSubmitting(true)
       try {
         const json = await apiFetch('/session', {
           method: 'POST',
-          body: JSON.stringify({ task_id: task.id, session_type: 'focus' }),
+          body: JSON.stringify({ task_id: activeTask.id, session_type: 'focus' }),
         })
         sessionIdRef.current = json.data.id
       } catch (err) {
@@ -317,15 +316,17 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
     setIsRunning(true)
   }
 
+  // [PERUBAHAN 6]
   const handleReset = async () => {
     await cancelSession()
+    finishedAllRef.current = false
+    setLockedTask(task) // lepas kunci, ikuti data terbaru dari parent
     setIsRunning(false)
     setSegIndex(0)
     setTimeLeft((timeline[0]?.durationMinutes ?? 25) * 60)
     setPopupBanner(null)
   }
 
-  // Nilai untuk tiga input (diambil dari timeline yang benar-benar dijalankan)
   const focusValue = plan?.sessionDurationMinutes ?? 25
   const shortValue = plan
     ? timeline.find((s) => s.type === 'short_break')?.durationMinutes ?? 0
@@ -365,7 +366,6 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
       style={{ ...cardBgStyle, color: '#2A3D34' }}
       className="panel relative flex flex-col overflow-hidden rounded-[20px] border border-[#D99BA8]/80 p-6 shadow-[0_14px_34px_rgba(42,61,52,0.06)] transition-all duration-500"
     >
-      {/* Pola titik halus pada latar belakang */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-35"
@@ -394,7 +394,6 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
         }`}
       />
 
-      {/* Pop-Up Card Notifikasi Saat Pergantian Fase / Sesi Selesai */}
       {popupBanner && (
         <div
           role="dialog"
@@ -432,7 +431,6 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
         </div>
       )}
 
-      {/* Status Tugas */}
       <div className="relative z-10 mb-4 flex flex-wrap items-center justify-between gap-2">
         <div
           style={{ backgroundColor: '#F5F4F2' }}
@@ -443,7 +441,7 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
             className={isBreakMode ? 'text-[#788E6C]' : 'text-[#D99BA8]'}
           />
           <span className="max-w-[230px] truncate">
-            {task?.title ? `Tugas: ${task.title}` : 'Mode Timer Mandiri'}
+            {activeTask?.title ? `Tugas: ${activeTask.title}` : 'Mode Timer Mandiri'}
           </span>
         </div>
 
@@ -495,7 +493,6 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
         })}
       </div>
 
-      {/* Lingkaran Timer Progress Melingkar */}
       <div className="relative z-10 my-7 flex flex-col items-center justify-center">
         <div className="relative flex items-center justify-center">
           <div
@@ -535,7 +532,6 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
         </div>
       </div>
 
-      {/* Tombol Kontrol Pop-up (Mulai & Reset) */}
       <div className="relative z-10 flex items-center justify-center gap-3">
         <button
           type="button"
@@ -563,7 +559,6 @@ export default function PomodoroTimerCard({ task = null, onSessionCompleted }) {
         </button>
       </div>
 
-      {/* Pengaturan Durasi Menit */}
       <div
         ref={(node) => {
           cardRefs.current.duration = node

@@ -16,10 +16,7 @@ const formatDate = (value) => {
 
 export default function FocusHistoryCard({ tasks = [] }) {
   const historyItems = [...tasks]
-    .sort(
-      (a, b) =>
-        new Date(b.ended_at ?? b.updated_at) - new Date(a.ended_at ?? a.updated_at)
-    )
+    .sort((a, b) => new Date(b.ended_at ?? b.updated_at) - new Date(a.ended_at ?? a.updated_at))
     .slice(0, 3)
     .map((t) => ({
       id: t.id,
@@ -43,26 +40,18 @@ export default function FocusHistoryCard({ tasks = [] }) {
       </div>
 
       {historyItems.length === 0 ? (
-        <p className="text-[12px] text-[#2A3D34]/70">
-          Belum ada tugas yang selesai.
-        </p>
+        <p className="text-[12px] text-[#2A3D34]/70">Belum ada tugas yang selesai.</p>
       ) : (
         <div className="space-y-2.5">
           {historyItems.map((item) => (
             <div
               key={item.id}
               style={{ backgroundColor: 'rgba(244, 214, 220, 0.35)' }}
-              className="flex items-center justify-between rounded-xl border border-[#D99BA8]/70 p-3 transition-colors hover:border-[#D99BA8]"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-[#D99BA8]/70 border-l-[8px] border-l-[#D99BA8] bg-[#F5F4F2] px-5 py-4"
             >
               <div className="flex items-start gap-2.5">
-                <span
-                  style={{ backgroundColor: '#788E6C' }}
-                  className="mt-1.5 h-2 w-2 flex-none rounded-full"
-                />
                 <div>
-                  <h4 className="text-[13px] font-semibold text-[#2A3D34]">
-                    {item.title}
-                  </h4>
+                  <h4 className="text-[13px] font-semibold text-[#2A3D34]">{item.title}</h4>
                   <p className="text-[11px] text-[#2A3D34]/65">{item.date}</p>
                 </div>
               </div>

@@ -1,32 +1,16 @@
 import pool from '../config/db.js';
 import { syncTaskToGoogleCalendar } from '../services/GoogleCalendarService.js';
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const uuidRegex =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function parseDeadlineMs(task) {
-  const rawSource = task.raw_deadline ?? task.rawDeadline ?? task.deadline;
-  if (!rawSource) return null;
+  const raw = task?.rawDeadline;
+  if (!raw) return null;
 
-  if (rawSource instanceof Date) {
-    const ms = rawSource.getTime();
-    return Number.isNaN(ms) ? null : ms;
-  }
-
-  const str = String(rawSource).trim();
-  if (!str) return null;
-
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[,\s]+(\d{2}):(\d{2}))?/.exec(str);
-  if (match) {
-    const [, y, m, d, hh = '23', mm = '59'] = match;
-    const localMs = new Date(+y, +m - 1, +d, +hh, +mm).getTime();
-    return Number.isNaN(localMs) ? null : localMs;
-  }
-
-  const isoMs = new Date(str).getTime();
-  return Number.isNaN(isoMs) ? null : isoMs;
+  const ms = raw instanceof Date ? raw.getTime() : new Date(raw).getTime();
+  return Number.isNaN(ms) ? null : ms;
 }
 
 function getUrgencyLabel(task, nowMs = Date.now()) {
@@ -161,7 +145,6 @@ export async function getDashboardSummary(req, res) {
     const completedTasks = tasks.filter(t => t.completed).length;
     const pendingTasks = totalTasks - completedTasks;
 
-    // Jumlahkan seluruh durasi task di todolist (dalam menit)
     const totalFocusMinutes = rawTasks.reduce(
       (sum, row) => sum + getRowDurationMinutes(row),
       0
@@ -280,7 +263,6 @@ export const getDashboardTaskList = async (req, res) => {
   }
 };
 
-// Toggle status pending/done tugas langsung dari TaskList dashboard
 export const toggleDashboardTaskList = async (req, res) => {
   try {
     const userId = req.user.id;

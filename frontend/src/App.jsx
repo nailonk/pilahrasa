@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import { apiFetch } from './lib/api'
@@ -20,8 +19,13 @@ import ProductivityPage from './assets/pages/productivity'
 import AccountSettings from './assets/pages/accountSettings'
 
 const API_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:3000'
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? 'http://localhost:3000' : '')
 ).replace(/\/+$/, '')
+
+if (!API_URL) {
+  console.error('VITE_API_URL belum diatur. Permintaan ke backend akan gagal.')
+}
 
 // FORMAT DEADLINE DARI DATABASE
 const formatDeadlineDisplay = (isoString) => {
@@ -70,6 +74,7 @@ export default function App() {
   // SESSION
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
+  const userId = session?.user?.id ?? null
 
   // NOTIFIKASI AUTH
   const [authNotice, setAuthNotice] = useState('')
@@ -99,10 +104,7 @@ export default function App() {
   // TAMPILKAN LANDING PAGE SAAT BELUM LOGIN
   const [showLanding, setShowLanding] = useState(() => {
     const authParam = new URLSearchParams(window.location.search).get('auth')
-    return (
-      authParam !== 'email-confirmation' &&
-      authParam !== 'password-reset'
-    )
+    return authParam !== 'email-confirmation' && authParam !== 'password-reset'
   })
 
   // GOOGLE CALENDAR
@@ -125,9 +127,7 @@ export default function App() {
 
       const result = await apiFetch('/task')
 
-      const taskData = Array.isArray(result?.data)
-        ? result.data
-        : []
+      const taskData = Array.isArray(result?.data) ? result.data : []
 
       // Terapkan hasil hanya jika session masih aktif
       if (shouldApply()) {
@@ -196,25 +196,35 @@ export default function App() {
       setCalendarLoading(true)
       setCalendarToast(null)
 
-      const response = await fetch(
-        `${API_URL}/calendar/google/connect`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${session.access_token}`,
-          },
-        }
-      )
+      const response = await fetch(`${API_URL}/calendar/google/connect`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      })
 
       const result = await response.json().catch(() => ({}))
 
       if (!response.ok || !result.url) {
-        throw new Error(
-          result.message || 'Gagal menghubungkan Google Calendar'
-        )
+        throw new Error(result.message || 'Gagal menghubungkan Google Calendar')
       }
 
-      window.location.href = result.url
+      // [PERBAIKAN 4] Pastikan redirect hanya menuju halaman otorisasi Google
+      let target
+      try {
+        target = new URL(result.url)
+      } catch {
+        throw new Error('URL otorisasi tidak valid.')
+      }
+
+      if (
+        target.protocol !== 'https:' ||
+        target.hostname !== 'accounts.google.com'
+      ) {
+        throw new Error('URL otorisasi tidak valid.')
+      }
+
+      window.location.href = target.toString()
     } catch (error) {
       console.error('CALENDAR CONNECT ERROR:', error)
       setCalendarToast({
@@ -225,21 +235,39 @@ export default function App() {
       setCalendarLoading(false)
     }
   }
+
   const handleTaskCreatedWithDeadline = () => {
-  if (!session?.user?.id || calendarConnected || calendarLoading) {
-    return
+    if (!session?.user?.id || calendarConnected || calendarLoading) {
+      return
+    }
+
+    const promptKey = `pilahrasa_calendar_prompt_${session.user.id}`
+    try {
+      if (sessionStorage.getItem(promptKey)) return
+      sessionStorage.setItem(promptKey, 'shown')
+    } catch {
+    }
+
+    setShowCalendarPrompt(true)
   }
 
-  const promptKey = `pilahrasa_calendar_prompt_${session.user.id}`
+  useEffect(() => {
+    const handlePageShow = (event) => {
+      if (!event.persisted) return
 
-  // Jangan tampilkan prompt berulang kali
-  if (localStorage.getItem(promptKey)) {
-    return
-  }
+      setCalendarLoading(false)
 
-  localStorage.setItem(promptKey, 'shown')
-  setShowCalendarPrompt(true)
-}
+      if (session?.access_token) {
+        checkCalendarStatus(session)
+          .then(setCalendarConnected)
+          .catch((err) => console.error('CALENDAR STATUS ERROR:', err))
+      }
+    }
+
+    window.addEventListener('pageshow', handlePageShow)
+    return () => window.removeEventListener('pageshow', handlePageShow)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session])
 
   // LOGIN GOOGLE
   const handleGoogleLogin = async () => {
@@ -258,35 +286,35 @@ export default function App() {
     }
   }
 
-  // LOGOUT
+  // [PERBAIKAN 3] LOGOUT: tetap bersihkan state walau Supabase membalas error
   const handleLogout = async () => {
     try {
-      const { error } = await supabase.auth.signOut({
-        scope: 'local',
-      })
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
 
-      if (error) throw error
-
-      setSession(null)
-      setAuthView('login')
-      setShowLanding(true)
-      setActivePage('Dashboard')
-      setSidebarOpen(false)
-
-      setCalendarConnected(false)
-      setCalendarToast(null)
-      setCalendarLoading(false)
-
-      setTasks([])
-      setTasksLoading(false)
-
-      setAuthNotice('')
-
-      console.log('LOGOUT BERHASIL')
+      if (error) {
+        console.warn('LOGOUT WARNING:', error.message)
+      }
     } catch (error) {
-      console.error('LOGOUT ERROR:', error)
-      alert(`Logout gagal: ${error.message}`)
+      console.warn('LOGOUT WARNING:', error.message)
     }
+
+    setSession(null)
+    setAuthView('login')
+    setShowLanding(true)
+    setActivePage('Dashboard')
+    setSidebarOpen(false)
+
+    setShowCalendarPrompt(false)
+    setCalendarConnected(false)
+    setCalendarToast(null)
+    setCalendarLoading(false)
+
+    setTasks([])
+    setTasksLoading(false)
+
+    setAuthNotice('')
+
+    console.log('LOGOUT BERHASIL')
   }
 
   // MEMANTAU SESSION SUPABASE
@@ -315,14 +343,12 @@ export default function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(
-      (_event, newSession) => {
-        if (mounted) {
-          setSession(newSession)
-          setLoading(false)
-        }
+    } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      if (mounted) {
+        setSession(newSession)
+        setLoading(false)
       }
-    )
+    })
 
     return () => {
       mounted = false
@@ -351,8 +377,9 @@ export default function App() {
         }
 
         // Hapus session lokal agar pengguna harus login manual
-        const { error: signOutError } =
-          await supabase.auth.signOut({ scope: 'local' })
+        const { error: signOutError } = await supabase.auth.signOut({
+          scope: 'local',
+        })
 
         if (signOutError) {
           throw signOutError
@@ -379,11 +406,7 @@ export default function App() {
         )
       } finally {
         if (active) {
-          window.history.replaceState(
-            {},
-            '',
-            window.location.pathname
-          )
+          window.history.replaceState({}, '', window.location.pathname)
 
           setEmailCallbackProcessing(false)
           setLoading(false)
@@ -398,12 +421,10 @@ export default function App() {
     }
   }, [])
 
-  // SINKRONISASI USER, TASK, DAN GOOGLE CALENDAR
   useEffect(() => {
-    // Jangan jalankan saat callback auth sedang diproses
     if (emailCallbackProcessing || resetPasswordMode) return
 
-    if (!session) {
+    if (!userId) {
       setCalendarConnected(false)
       setCalendarLoading(false)
       setCalendarToast(null)
@@ -414,6 +435,7 @@ export default function App() {
       return
     }
 
+    const currentSession = session
     let cancelled = false
 
     const isCurrentSession = () => !cancelled
@@ -423,7 +445,7 @@ export default function App() {
 
       try {
         // 1. Sinkronisasi user ke database backend
-        await syncUserToBackend(session)
+        await syncUserToBackend(currentSession)
 
         if (cancelled) return
 
@@ -451,13 +473,15 @@ export default function App() {
             setCalendarToast({
               type: 'success',
               title: 'Google Calendar berhasil terhubung!',
-              message: 'Kalender kamu sekarang sudah terintegrasi dengan PilahRasa.',
+              message:
+                'Kalender kamu sekarang sudah terintegrasi dengan PilahRasa.',
             })
           } else if (calendarResult === 'denied') {
             setCalendarToast({
               type: 'warning',
               title: 'Izin Google Calendar ditolak',
-              message: 'Kamu belum memberikan izin untuk menghubungkan kalender.',
+              message:
+                'Kamu belum memberikan izin untuk menghubungkan kalender.',
             })
           } else {
             setCalendarToast({
@@ -478,7 +502,7 @@ export default function App() {
         }
 
         // 4. Periksa status Calendar
-        const connected = await checkCalendarStatus(session)
+        const connected = await checkCalendarStatus(currentSession)
 
         if (cancelled) return
 
@@ -505,20 +529,15 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [
-    session,
-    emailCallbackProcessing,
-    resetPasswordMode,
-    fetchTasks,
-  ])
+    // `session` sengaja tidak dimasukkan: effect ini cukup jalan saat userId berubah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, emailCallbackProcessing, resetPasswordMode, fetchTasks])
 
   // LOADING AWAL
   if (loading || emailCallbackProcessing) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#fff9fc]">
-        <p className="text-gray-500">
-          Memuat Pilah Rasa...
-        </p>
+        <p className="text-gray-500">Memuat Pilah Rasa...</p>
       </div>
     )
   }
@@ -527,12 +546,16 @@ export default function App() {
   if (resetPasswordMode) {
     return (
       <ResetPassword
-        onComplete={() => {
-          window.history.replaceState(
-            {},
-            '',
-            window.location.pathname
-          )
+        onComplete={async () => {
+          // [PERBAIKAN 2] Hapus sesi pemulihan agar pengguna harus login ulang
+          try {
+            const { error } = await supabase.auth.signOut({ scope: 'local' })
+            if (error) console.warn('SIGNOUT AFTER RESET WARNING:', error.message)
+          } catch (error) {
+            console.warn('SIGNOUT AFTER RESET WARNING:', error.message)
+          }
+
+          window.history.replaceState({}, '', window.location.pathname)
 
           setResetPasswordMode(false)
           setSession(null)
@@ -545,7 +568,6 @@ export default function App() {
       />
     )
   }
-
 
   // LANDING PAGE, LOGIN DAN REGISTER
   if (!session) {
@@ -588,45 +610,45 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#fff9fc]">
       {showCalendarPrompt && !calendarConnected && (
-  <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4">
-    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fceaf4]">
-        <CalendarDays size={27} className="text-[#bd6b99]" />
-      </div>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fceaf4]">
+              <CalendarDays size={27} className="text-[#bd6b99]" />
+            </div>
 
-      <h2 className="text-xl font-bold text-[#3d3047]">
-        Sinkronkan tugasmu dengan Google Calendar
-      </h2>
+            <h2 className="text-xl font-bold text-[#3d3047]">
+              Sinkronkan tugasmu dengan Google Calendar
+            </h2>
 
-      <p className="mt-2 text-sm leading-relaxed text-[#887b91]">
-        Kamu baru saja menambahkan tugas dengan deadline.
-        Hubungkan Google Calendar agar jadwal tugasmu dapat
-        tersinkronisasi secara otomatis.
-      </p>
+            <p className="mt-2 text-sm leading-relaxed text-[#887b91]">
+              Kamu baru saja menambahkan tugas dengan deadline. Hubungkan Google
+              Calendar agar jadwal tugasmu dapat tersinkronisasi secara otomatis.
+            </p>
 
-      <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-        <button
-          type="button"
-          onClick={() => {
-            setShowCalendarPrompt(false)
-            handleConnectCalendar()
-          }}
-          className="primary-button flex-1 justify-center"
-        >
-          Hubungkan sekarang
-        </button>
+            <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCalendarPrompt(false)
+                  handleConnectCalendar()
+                }}
+                className="primary-button flex-1 justify-center"
+              >
+                Hubungkan sekarang
+              </button>
 
-        <button
-          type="button"
-          onClick={() => setShowCalendarPrompt(false)}
-          className="rounded-xl border border-[#eadde8] px-4 py-2.5 text-sm font-semibold text-[#887b91] transition hover:bg-[#fff8fc]"
-        >
-          Nanti saja
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+              <button
+                type="button"
+                onClick={() => setShowCalendarPrompt(false)}
+                className="rounded-xl border border-[#eadde8] px-4 py-2.5 text-sm font-semibold text-[#887b91] transition hover:bg-[#fff8fc]"
+              >
+                Nanti saja
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <Sidebar
         activePage={activePage}
         setActivePage={setActivePage}
@@ -635,49 +657,36 @@ export default function App() {
       />
 
       <div className="min-h-screen min-w-0 overflow-x-hidden md:ml-[156px]">
-  <Navbar
-    onMenuClick={() => setSidebarOpen(true)}
-    onLogout={handleLogout}
-    onOpenAccountSettings={() =>
-      setActivePage('Pengaturan Akun')
-    }
-    userName={userName}
-    calendarConnected={calendarConnected}
-    calendarLoading={calendarLoading}
-    onConnectCalendar={handleConnectCalendar}
-  />
-
-       
+        <Navbar
+          onMenuClick={() => setSidebarOpen(true)}
+          onLogout={handleLogout}
+          onOpenAccountSettings={() => setActivePage('Pengaturan Akun')}
+          userName={userName}
+          calendarConnected={calendarConnected}
+          calendarLoading={calendarLoading}
+          onConnectCalendar={handleConnectCalendar}
+        />
 
         {/* KONTEN HALAMAN */}
         {activePage === 'Dashboard' ? (
           <Dashboard
             tasks={tasks}
-            onNavigateToTodo={() =>
-              setActivePage('To-Do List')
-            }
-            onOpenAddForm={() =>
-              setActivePage('To-Do List')
-            }
-             onNavigateToPomodoro={() =>
-              setActivePage('Pomodoro')
-            }
+            onNavigateToTodo={() => setActivePage('To-Do List')}
+            onOpenAddForm={() => setActivePage('To-Do List')}
+            onNavigateToPomodoro={() => setActivePage('Pomodoro')}
           />
         ) : activePage === 'To-Do List' ? (
-         <TodoListPage
-  tasks={tasks}
-  setTasks={setTasks}
-  isLoading={tasksLoading}
-  onTaskCreatedWithDeadline={handleTaskCreatedWithDeadline}
-/>
+          <TodoListPage
+            tasks={tasks}
+            setTasks={setTasks}
+            isLoading={tasksLoading}
+            onTaskCreatedWithDeadline={handleTaskCreatedWithDeadline}
+          />
         ) : activePage === 'Tambah Tugas' ? (
           <main className="page-content">
             <TodoFormPage
-              onCancel={() =>
-                setActivePage('To-Do List')
-              }
+              onCancel={() => setActivePage('To-Do List')}
               onSave={(newTask) => {
-                console.log('Tugas disimpan:', newTask)
                 setTasks((prev) => [...prev, newTask])
                 setActivePage('To-Do List')
               }}
@@ -688,9 +697,7 @@ export default function App() {
             session={session}
             calendarConnected={calendarConnected}
             calendarLoading={calendarLoading}
-            onBack={() =>
-              setActivePage('Dashboard')
-            }
+            onBack={() => setActivePage('Dashboard')}
           />
         ) : activePage === 'Pomodoro' ? (
           <PomodoroPage tasks={tasks} />
@@ -703,9 +710,7 @@ export default function App() {
                 Pilahrasa
               </p>
 
-              <h1 className="mt-2 text-2xl font-bold">
-                {activePage}
-              </h1>
+              <h1 className="mt-2 text-2xl font-bold">{activePage}</h1>
 
               <p className="mt-2 text-sm text-[#887b91]">
                 Halaman {activePage} masih berupa tampilan frontend.
@@ -713,9 +718,7 @@ export default function App() {
 
               <button
                 className="primary-button mt-6"
-                onClick={() =>
-                  setActivePage('Dashboard')
-                }
+                onClick={() => setActivePage('Dashboard')}
               >
                 Kembali ke Dashboard
               </button>
