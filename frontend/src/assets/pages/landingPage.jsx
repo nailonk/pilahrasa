@@ -434,12 +434,18 @@ export default function PomodoroLandingPage({ onGetStarted, onLogin }) {
             © {new Date().getFullYear()} PilahRasa. Semua hak dilindungi.
           </span>
 
-          <div className="flex gap-6">
+         <div className="flex gap-6">
             <a href="#fitur" className="transition hover:text-[#2A3D34]">
               Tentang
             </a>
             <a href="#cara-kerja" className="transition hover:text-[#2A3D34]">
               Cara Kerja
+            </a>
+            <a href="/privacy-policy" className="transition hover:text-[#2A3D34]">
+              Privacy Policy
+            </a>
+            <a href="/terms" className="transition hover:text-[#2A3D34]">
+              Terms of Service
             </a>
           </div>
         </div>

@@ -18,6 +18,9 @@ import PomodoroPage from './assets/pages/pomodoro'
 import ProductivityPage from './assets/pages/productivity'
 import AccountSettings from './assets/pages/accountSettings'
 
+import PrivacyPolicy from './assets/pages/privacyPolicy';
+import TermsOfService from './assets/pages/termsService';
+
 const API_URL = (
   import.meta.env.VITE_API_URL ||
   (import.meta.env.DEV ? 'http://localhost:3000' : '')
@@ -43,6 +46,7 @@ const formatDeadlineDisplay = (isoString) => {
 
   return `${year}-${month}-${day}, ${hours}:${minutes}`
 }
+
 
 // KONVERSI DATA DATABASE KE FORMAT UI
 const mapDbTaskToUi = (row) => {
@@ -112,6 +116,16 @@ export default function App() {
   const [calendarLoading, setCalendarLoading] = useState(false)
   const [calendarToast, setCalendarToast] = useState(null)
 
+  const pathname = window.location.pathname.replace(/\/+$/, '') || '/'
+
+  if (pathname === '/privacy-policy' || pathname === '/privacy') {
+    return <PrivacyPolicy />
+  }
+
+  if (pathname === '/terms') {
+    return <TermsOfService />
+  }
+  
   // NOTIFIKASI GOOGLE CALENDAR HILANG OTOMATIS
   useEffect(() => {
     if (!calendarToast) return
@@ -145,8 +159,11 @@ export default function App() {
         setTasksLoading(false)
       }
     }
+
+    
   }, [])
 
+  
   // SINKRONISASI USER KE BACKEND
   const syncUserToBackend = async (currentSession) => {
     const response = await fetch(`${API_URL}/auth`, {
@@ -725,7 +742,10 @@ export default function App() {
             </div>
           </main>
         )}
+
+        
       </div>
     </div>
+    
   )
 }
